@@ -1960,6 +1960,7 @@ body.share-mode {
 }
 
 .share-mode .share-topbar .brand {
+  margin: 0;
   gap: 10px;
   font-size: 16px;
   font-weight: 800;
@@ -2444,6 +2445,10 @@ body.share-mode {
   }
 
   .share-mode .share-topbar {
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 8px;
     min-height: 46px;
     margin: 0 -12px 9px;
     padding: 0 12px;
@@ -2459,9 +2464,25 @@ body.share-mode {
   }
 
   .share-mode .share-private-note {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: calc(100% - 150px);
     gap: 5px;
-    padding: 5px 8px;
+    overflow: hidden;
+    padding: 5px 6px;
     font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .share-mode .share-private-note svg {
+    flex: 0 0 auto;
+  }
+
+  .share-mode .share-private-note > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .share-profile-strip {
@@ -2526,7 +2547,7 @@ body.share-mode {
   }
 
   .share-mode .journey-module-toggle {
-    grid-template-columns: 40px minmax(0, 1fr) 18px;
+    grid-template-columns: 40px minmax(0, 1fr) auto 18px;
     gap: 7px;
     padding: 8px;
   }
@@ -2570,7 +2591,7 @@ body.share-mode {
   }
 
   .share-mode .journey-module-toggle > svg {
-    grid-column: 3;
+    grid-column: 4;
     grid-row: 1;
   }
 

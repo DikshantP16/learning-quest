@@ -17,7 +17,7 @@ export function SharedProgress({ snapshot }: { snapshot: PublicShare }) {
       <div className="share-view">
         <header className="share-topbar" aria-label="Learning Quest public share">
           <div className="brand"><span className="brand-mark"><BookOpen aria-hidden="true" /></span><span>Learning Quest</span></div>
-          <span className="share-private-note"><Link2 aria-hidden="true" />Shared Learning Journey</span>
+          <span className="share-private-note"><Link2 aria-hidden="true" /><span>Shared Learning Journey</span></span>
         </header>
 
         <section className="share-profile-strip" aria-label="Track progress summary">
