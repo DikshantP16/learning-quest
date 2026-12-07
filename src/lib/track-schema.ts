@@ -109,7 +109,7 @@ function newId() {
 }
 
 export function normalizeImportedTrack(value: unknown): TrackContent {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Paste a JSON object for a Learning Quest track or export.");
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Paste a JSON object for an Athena Trail track or export.");
   const record = value as Record<string, unknown>;
   if (record.format === "trackwell-progress") {
     const data = legacyExportSchema.parse(value);

@@ -3,8 +3,8 @@
 import { useState } from "react";
 
 const items = [
-  ["What is Learning Quest?", "A personal tracker for turning a goal into tracks, modules, and steps you can check off. It shows completion progress and can create read-only snapshot links."],
-  ["Is Learning Quest free?", "There is no payment or billing flow in this version. Any price shown on this page is an illustrative reference only."],
+  ["What is Athena Trail?", "A personal tracker for turning a goal into tracks, modules, and steps you can check off. It shows completion progress and can create read-only snapshot links."],
+  ["Is Athena Trail free?", "There is no payment or billing flow in this version. Any price shown on this page is an illustrative reference only."],
   ["How do learning tracks work?", "A track groups a goal into modules and individual steps. Mark steps complete to update track and module progress."],
   ["Can I create my own learning track?", "Yes. Start with a blank track or use the AI prompt flow, then validate and import the JSON response."],
   ["Can I track multiple learning goals?", "Yes. Your account can hold multiple tracks and you can switch between them from your workspace."],

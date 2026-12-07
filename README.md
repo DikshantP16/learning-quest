@@ -1,4 +1,4 @@
-# Learning Quest — Next.js + Supabase
+# Athena Trail — Next.js + Supabase
 
 The Next.js app lives in this folder so the existing browser-only prototype at the workspace root remains available for exporting local data. Use this folder as the Vercel project root.
 
@@ -24,7 +24,7 @@ next-app/
 
 No Supabase URL, project reference, environment file, or credentials were present in the workspace when this app was scaffolded. I have **not** created a Supabase project, connected to the existing one, or applied a migration. The existing project still needs a suitability check before setup.
 
-The project is suitable if it is the intended Learning Quest project, has Supabase Auth/Postgres/Storage available, and does not already have conflicting `public.profiles`, `public.tracks`, `public.shares`, or `public.legacy_imports` tables, an `on_auth_user_created` trigger, or an `avatars` bucket with a different privacy policy. Review the migration against its current schema and back up any existing data before running it. Do not apply it blindly to a project already containing Learning Quest data.
+The project is suitable if it is the intended Athena Trail project, has Supabase Auth/Postgres/Storage available, and does not already have conflicting `public.profiles`, `public.tracks`, `public.shares`, or `public.legacy_imports` tables, an `on_auth_user_created` trigger, or an `avatars` bucket with a different privacy policy. Review the migration against its current schema and back up any existing data before running it. Do not apply it blindly to a project already containing Athena Trail data.
 
 The migration is [`supabase/migrations/20261206000000_learning_quest.sql`](./supabase/migrations/20261206000000_learning_quest.sql). It creates the profile trigger, private user data policies, the public avatar bucket, and the token-only share lookup function.
 
