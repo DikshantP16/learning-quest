@@ -69,12 +69,12 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
   const track = tracks.find((item) => item.id === selectedId) || tracks[0];
   const modalOpen = modal !== null;
   const trackPositions = track ? trackModulePositions(track) : [];
-  const activeModule = trackPositions.find((module) => module.topics.some((topic) => topic.status === "current"))
+  const activeModule = trackPositions.find((module) => module.nodes.some((node) => node.status === "current"))
     || trackPositions.find((module) => module.percent > 0 && module.percent < 100)
     || trackPositions.find((module) => module.percent < 100)
     || trackPositions[trackPositions.length - 1];
-  const activeTopic = activeModule?.topics.find((topic) => topic.status === "current")?.title
-    || activeModule?.topics[0]?.title
+  const activeTopic = activeModule?.nodes.find((node) => node.status === "current")?.title
+    || activeModule?.nodes[0]?.title
     || "Choose or add a topic";
   const totals = useMemo(() => track ? {
     steps: track.modules.reduce((sum, module) => sum + module.tasks.length, 0) + track.challenges.length,

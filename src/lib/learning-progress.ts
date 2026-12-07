@@ -5,11 +5,15 @@ export type LearningNodeStatus = "completed" | "current" | "upcoming";
 export type LearningModulePosition = {
   index: number;
   title: string;
-  topics: Array<{ title: string; status: LearningNodeStatus; completedAt?: string | null }>;
+  nodes: Array<{ title: string; status: LearningNodeStatus; completedAt?: string | null }>;
   percent: number;
   completed: number;
   total: number;
 };
+
+export function orderLearningModules<T extends Pick<LearningModulePosition, "index">>(modules: T[]): T[] {
+  return [...modules].sort((a, b) => a.index - b.index);
+}
 
 export function publicModulePositions(snapshot: PublicShare): LearningModulePosition[] {
   const firstPartialIndex = snapshot.modules.findIndex((module) => {
@@ -17,26 +21,25 @@ export function publicModulePositions(snapshot: PublicShare): LearningModulePosi
     const completed = module.tasks.filter((task) => task.done).length;
     return total > 0 && completed > 0 && completed < total;
   });
-  const allComplete = snapshot.modules.length > 0 && snapshot.modules.every((module) =>
-    module.tasks.length > 0 && module.tasks.every((task) => task.done),
-  );
 
-  const positions = snapshot.modules.map((module, index) => {
+  return snapshot.modules.map((module, index) => {
     const total = module.tasks.length;
     const completed = module.tasks.filter((task) => task.done).length;
     const percent = total ? Math.round(completed / total * 100) : 0;
-    const moduleCompleted = total > 0 && completed === total;
     const moduleActive = firstPartialIndex === index;
 
-    const topics = module.topics.map((title, topicIndex) => {
-      let status: LearningNodeStatus = "upcoming";
-      if (allComplete || moduleCompleted || topicIndex < completed) status = "completed";
-      else if (moduleActive && topicIndex === completed) status = "current";
-      return { title, status, completedAt: status === "completed" ? module.tasks[topicIndex]?.completedAt : null };
+    let hasCurrentNode = false;
+    const nodes = module.tasks.map((task) => {
+      const current = moduleActive && !task.done && !hasCurrentNode;
+      if (current) hasCurrentNode = true;
+      return {
+        title: task.title,
+        status: task.done ? "completed" as const : current ? "current" as const : "upcoming" as const,
+        completedAt: task.done ? task.completedAt ?? null : null,
+      };
     });
-    return { index, title: module.title, topics, percent, completed, total };
+    return { index, title: module.title, nodes, percent, completed, total };
   });
-  return positions;
 }
 
 export function trackModulePositions(track: TrackContent): LearningModulePosition[] {
@@ -45,29 +48,27 @@ export function trackModulePositions(track: TrackContent): LearningModulePositio
     const completed = module.tasks.filter((task) => task.done).length;
     return total > 0 && completed > 0 && completed < total;
   });
-  const allComplete = track.modules.length > 0 && track.modules.every((module) =>
-    module.tasks.length > 0 && module.tasks.every((task) => task.done),
-  );
   return track.modules.map((module, index) => {
     const total = module.tasks.length;
     const completed = module.tasks.filter((task) => task.done).length;
     const percent = total ? Math.round(completed / total * 100) : 0;
-    const moduleCompleted = total > 0 && completed === total;
     const moduleActive = firstPartialIndex === index;
+    let hasCurrentNode = false;
+    const nodes = module.tasks.map((task) => {
+      const current = moduleActive && !task.done && !hasCurrentNode;
+      if (current) hasCurrentNode = true;
+      return {
+        title: task.title,
+        status: task.done ? "completed" as const : current ? "current" as const : "upcoming" as const,
+      };
+    });
     return {
       index,
       title: module.title,
       percent,
       completed,
       total,
-      topics: module.topics.map((title, topicIndex) => ({
-        title,
-        status: allComplete || moduleCompleted || topicIndex < completed
-          ? "completed"
-          : moduleActive && topicIndex === completed
-            ? "current"
-            : "upcoming",
-      })),
+      nodes,
     };
   });
 }

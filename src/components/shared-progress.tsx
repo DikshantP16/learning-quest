@@ -9,8 +9,6 @@ export function SharedProgress({ snapshot }: { snapshot: PublicShare }) {
   const percent = moduleTasks.length ? Math.round(done / moduleTasks.length * 100) : 0;
   const completeModules = snapshot.modules.filter((module) => module.tasks.length > 0 && module.tasks.every((task) => task.done)).length;
   const modulePositions = publicModulePositions(snapshot);
-  const topicsTotal = snapshot.modules.reduce((sum, module) => sum + module.topics.length, 0);
-  const completedTopics = modulePositions.reduce((sum, module) => sum + module.topics.filter((topic) => topic.status === "completed").length, 0);
 
   return (
     <div className="share-mode">
@@ -37,7 +35,7 @@ export function SharedProgress({ snapshot }: { snapshot: PublicShare }) {
           </div>
           <div className="share-profile-metrics" aria-label="Track totals">
             <div><Layers3 aria-hidden="true" /><span>{completeModules} / {snapshot.modules.length}<small>Modules</small></span></div>
-            <div><CircleCheck aria-hidden="true" /><span>{completedTopics} / {topicsTotal}<small>Topics</small></span></div>
+            <div><CircleCheck aria-hidden="true" /><span>{done} / {moduleTasks.length}<small>Steps</small></span></div>
           </div>
         </section>
 
