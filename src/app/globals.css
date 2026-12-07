@@ -1948,6 +1948,7 @@ body.share-mode {
 .share-mode .share-view {
   width: min(1120px, 100%);
   max-width: 1120px;
+  margin-inline: auto;
   padding: 8px 18px 34px;
 }
 
