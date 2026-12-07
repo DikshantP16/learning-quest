@@ -33,7 +33,7 @@ export function LandingDemo() {
     <div className="quest-dashboard" aria-label="Interactive illustrative learning dashboard">
       <div className="dashboard-top">
         <div className="dashboard-window-dots" aria-hidden="true"><i /><i /><i /></div>
-        <div className="dashboard-brand"><span className="mini-mark">✦</span>Athena Trail <span className="demo-pill">INTERACTIVE DEMO</span></div>
+        <div className="dashboard-brand"><span className="mini-mark">✓</span>Learning Quest <span className="demo-pill">INTERACTIVE DEMO</span></div>
         <button className="demo-reset" type="button" onClick={reset}>Reset demo</button>
         <span className="dashboard-user"><span className="demo-avatar">A</span><span>Alex Morgan<br /><small>Sample learner</small></span></span>
       </div>

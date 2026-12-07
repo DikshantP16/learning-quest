@@ -6,7 +6,7 @@ const shareSchema = z.object({
   title: z.string().min(1).max(200),
   subtitle: z.string().max(500).default(""),
   description: z.string().max(2000).default(""),
-  owner: z.string().max(100).default("Athena Trail member"),
+  owner: z.string().max(100).default("Learning Quest member"),
   username: z.string().max(40).default(""),
   avatarUrl: z.string().url().nullable().optional(),
   avatarPath: z.string().max(500).nullable().optional(),

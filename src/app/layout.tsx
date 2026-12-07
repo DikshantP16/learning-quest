@@ -4,12 +4,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Athena Trail — Turn Your Learning Goals Into Trails",
-    template: "%s · Athena Trail",
+    default: "Learning Quest — Turn Your Learning Goals Into Quests",
+    template: "%s · Learning Quest",
   },
   description: "Build structured learning journeys, track your progress, and share read-only snapshots.",
   openGraph: {
-    title: "Athena Trail — Turn Your Learning Goals Into Trails",
+    title: "Learning Quest — Turn Your Learning Goals Into Quests",
     description: "Build structured learning journeys, track your progress, and share read-only snapshots.",
     type: "website",
   },

@@ -129,9 +129,9 @@ export function AuthForm({ mode, confirmed = false, setupMessage, next = "/" }: 
     <>
       <form className="auth-form" action={mode === "login" ? loginAction : mode === "signup" ? submitSignup : mode === "reset-request" ? resetAction : updateAction}>
         {mode === "login" && <input type="hidden" name="next" value={next} />}
-        <Link className="auth-home-link" href="/">← Back to Athena Trail</Link>
+        <Link className="auth-home-link" href="/">← Back to Learning Quest</Link>
         <div className="eyebrow">{mode === "signup" ? "YOUR NEXT CHAPTER" : mode === "login" ? "WELCOME BACK" : "ACCOUNT SECURITY"}</div>
-        <h1>{mode === "signup" ? "Create your account" : mode === "login" ? "Sign in to Athena Trail" : mode === "reset-request" ? "Reset your password" : "Choose a new password"}</h1>
+        <h1>{mode === "signup" ? "Create your account" : mode === "login" ? "Sign in to Learning Quest" : mode === "reset-request" ? "Reset your password" : "Choose a new password"}</h1>
         <p className="auth-sub">{mode === "signup" ? "A little structure goes a long way." : mode === "login" ? "Pick up right where you left off." : mode === "reset-request" ? "We’ll send a secure reset link if an account matches." : "Choose a strong password with 12–128 characters."}</p>
         {confirmed && <p className="form-success" role="status">Your email is confirmed. Sign in to continue.</p>}
 
@@ -171,7 +171,7 @@ export function AuthForm({ mode, confirmed = false, setupMessage, next = "/" }: 
         {(state.error || setupMessage) && <p className="form-error" role="alert">{state.error || setupMessage}</p>}
         {state.message && <p className="form-success" role="status">{state.message}</p>}
         <button className="btn btn-primary auth-submit" disabled={pending}>{pending ? "Please wait…" : mode === "signup" ? "Create account →" : mode === "login" ? "Sign in →" : mode === "reset-request" ? "Send reset link →" : "Update password →"}</button>
-        {mode === "login" && <div className="auth-switch">New to Athena Trail? <Link href="/auth?mode=signup">Create an account</Link></div>}
+        {mode === "login" && <div className="auth-switch">New to Learning Quest? <Link href="/auth?mode=signup">Create an account</Link></div>}
         {mode === "signup" && <div className="auth-switch">Already have an account? <Link href="/auth?mode=login">Sign in</Link></div>}
         {(mode === "reset-request" || mode === "reset-password") && <div className="auth-switch"><Link href="/auth?mode=login">Back to sign in</Link></div>}
         {mode === "signup" && <p className="auth-notice">Passwords are managed securely by Supabase Auth. Your private tracks are protected by database access policies.</p>}

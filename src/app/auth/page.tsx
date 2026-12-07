@@ -17,7 +17,7 @@ export default async function AuthPage({ searchParams }: {
   return (
     <main className="auth-page">
       <section className="auth-art">
-        <Link className="brand auth-brand" href="/"><span className="brand-mark">✓</span><span>Athena Trail</span></Link>
+        <Link className="brand auth-brand" href="/"><span className="brand-mark">✓</span><span>Learning Quest</span></Link>
         <div className="auth-art-copy">
           <h2>Every goal deserves a quest.</h2>
           <p>Turn a big learning ambition into clear steps you can complete, track, and share.</p>
