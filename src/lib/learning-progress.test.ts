@@ -18,7 +18,10 @@ describe("learning progress graph mapping", () => {
           title: "HTML",
           topics: ["Semantics", "Forms"],
           questions: [],
-          tasks: [{ title: "Build a page", done: true }, { title: "Create a form", done: true }],
+          tasks: [
+            { title: "Build a page", done: true, completedAt: "2026-11-26T14:00:00.000Z" },
+            { title: "Create a form", done: true },
+          ],
         },
         {
           title: "CSS",
@@ -32,6 +35,7 @@ describe("learning progress graph mapping", () => {
 
     const positions = publicModulePositions(snapshot);
     expect(positions[0].topics.map((topic) => topic.status)).toEqual(["completed", "completed"]);
+    expect(positions[0].topics.map((topic) => topic.completedAt)).toEqual(["2026-11-26T14:00:00.000Z", undefined]);
     expect(positions[1].topics.map((topic) => topic.status)).toEqual(["completed", "current"]);
   });
 

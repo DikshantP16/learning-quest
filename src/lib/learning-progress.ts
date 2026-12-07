@@ -5,7 +5,7 @@ export type LearningNodeStatus = "completed" | "current" | "upcoming";
 export type LearningModulePosition = {
   index: number;
   title: string;
-  topics: Array<{ title: string; status: LearningNodeStatus }>;
+  topics: Array<{ title: string; status: LearningNodeStatus; completedAt?: string | null }>;
   percent: number;
   completed: number;
   total: number;
@@ -32,7 +32,7 @@ export function publicModulePositions(snapshot: PublicShare): LearningModulePosi
       let status: LearningNodeStatus = "upcoming";
       if (allComplete || moduleCompleted || topicIndex < completed) status = "completed";
       else if (moduleActive && topicIndex === completed) status = "current";
-      return { title, status };
+      return { title, status, completedAt: status === "completed" ? module.tasks[topicIndex]?.completedAt : null };
     });
     return { index, title: module.title, topics, percent, completed, total };
   });

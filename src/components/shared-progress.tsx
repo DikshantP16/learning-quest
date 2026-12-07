@@ -1,6 +1,7 @@
 import type { PublicShare } from "@/lib/types";
 import { publicModulePositions } from "@/lib/learning-progress";
 import { LearningJourneyGraph } from "./learning-journey-graph";
+import { BookOpen, CircleCheck, Layers3, Link2 } from "lucide-react";
 
 export function SharedProgress({ snapshot }: { snapshot: PublicShare }) {
   const moduleTasks = snapshot.modules.flatMap((module) => module.tasks);
@@ -15,8 +16,8 @@ export function SharedProgress({ snapshot }: { snapshot: PublicShare }) {
     <div className="share-mode">
       <div className="share-view">
         <header className="share-topbar" aria-label="Learning Quest public share">
-          <div className="brand"><span className="brand-mark">✓</span><span>Learning Quest</span></div>
-          <span className="share-private-note">Shared learning journey</span>
+          <div className="brand"><span className="brand-mark"><BookOpen aria-hidden="true" /></span><span>Learning Quest</span></div>
+          <span className="share-private-note"><Link2 aria-hidden="true" />Shared Learning Journey</span>
         </header>
 
         <section className="share-profile-strip" aria-label="Track progress summary">
@@ -25,18 +26,18 @@ export function SharedProgress({ snapshot }: { snapshot: PublicShare }) {
               {snapshot.avatarUrl ? <img src={snapshot.avatarUrl} alt="" /> : snapshot.owner.slice(0, 1).toUpperCase()}
             </span>
             <div className="share-profile-copy">
-              {snapshot.owner && <strong>{snapshot.owner}</strong>}
-              {snapshot.username && <span>@{snapshot.username}</span>}
+              <strong>{snapshot.owner}</strong>
               <h1>{snapshot.title}</h1>
+              {snapshot.username && <span>@{snapshot.username}</span>}
             </div>
           </div>
           <div className="share-profile-progress">
-            <div className="share-progress-heading"><span>Overall progress</span><strong>{percent}%</strong></div>
+            <div className="share-progress-heading"><span>Overall Progress</span><strong>{percent}%</strong></div>
             <div className="share-progress-bar" role="progressbar" aria-label="Overall progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><i style={{ width: `${percent}%` }} /></div>
           </div>
           <div className="share-profile-metrics" aria-label="Track totals">
-            <div><span>{completeModules}/{snapshot.modules.length}</span><small>Modules</small></div>
-            <div><span>{completedTopics}/{topicsTotal}</span><small>Topics</small></div>
+            <div><Layers3 aria-hidden="true" /><span>{completeModules} / {snapshot.modules.length}<small>Modules</small></span></div>
+            <div><CircleCheck aria-hidden="true" /><span>{completedTopics} / {topicsTotal}<small>Topics</small></span></div>
           </div>
         </section>
 

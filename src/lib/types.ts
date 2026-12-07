@@ -48,7 +48,7 @@ export type PublicShare = {
     title: string;
     topics: string[];
     questions: string[];
-    tasks: Array<{ title: string; done: boolean }>;
+    tasks: Array<{ title: string; done: boolean; completedAt?: string | null }>;
   }>;
   challenges: Array<{ title: string; done: boolean; type: string }>;
 };

@@ -16,7 +16,11 @@ const shareSchema = z.object({
     title: z.string().min(1).max(200),
     topics: z.array(z.string().max(500)).default([]),
     questions: z.array(z.string().max(1000)).default([]),
-    tasks: z.array(z.object({ title: z.string().min(1).max(500), done: z.boolean() })).max(300),
+    tasks: z.array(z.object({
+      title: z.string().min(1).max(500),
+      done: z.boolean(),
+      completedAt: z.string().max(80).nullable().optional(),
+    })).max(300),
   })).max(40),
   challenges: z.array(z.object({
     title: z.string().min(1).max(500), done: z.boolean(), type: z.string().max(80).default("Challenge"),
