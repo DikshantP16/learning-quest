@@ -30,8 +30,8 @@ export function publicModulePositions(snapshot: PublicShare): LearningModulePosi
 
     const topics = module.topics.map((title, topicIndex) => {
       let status: LearningNodeStatus = "upcoming";
-      if (allComplete || moduleCompleted) status = "completed";
-      else if (moduleActive && topicIndex === 0) status = "current";
+      if (allComplete || moduleCompleted || topicIndex < completed) status = "completed";
+      else if (moduleActive && topicIndex === completed) status = "current";
       return { title, status };
     });
     return { index, title: module.title, topics, percent, completed, total };
@@ -62,7 +62,11 @@ export function trackModulePositions(track: TrackContent): LearningModulePositio
       total,
       topics: module.topics.map((title, topicIndex) => ({
         title,
-        status: allComplete || moduleCompleted ? "completed" : moduleActive && topicIndex === 0 ? "current" : "upcoming",
+        status: allComplete || moduleCompleted || topicIndex < completed
+          ? "completed"
+          : moduleActive && topicIndex === completed
+            ? "current"
+            : "upcoming",
       })),
     };
   });

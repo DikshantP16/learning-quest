@@ -18,7 +18,7 @@ describe("learning progress graph mapping", () => {
           title: "HTML",
           topics: ["Semantics", "Forms"],
           questions: [],
-          tasks: [{ title: "Build a page", done: true }],
+          tasks: [{ title: "Build a page", done: true }, { title: "Create a form", done: true }],
         },
         {
           title: "CSS",
@@ -32,7 +32,7 @@ describe("learning progress graph mapping", () => {
 
     const positions = publicModulePositions(snapshot);
     expect(positions[0].topics.map((topic) => topic.status)).toEqual(["completed", "completed"]);
-    expect(positions[1].topics.map((topic) => topic.status)).toEqual(["current", "upcoming"]);
+    expect(positions[1].topics.map((topic) => topic.status)).toEqual(["completed", "current"]);
   });
 
   it("does not invent an active topic for modules with no trackable tasks", () => {
@@ -75,5 +75,30 @@ describe("learning progress graph mapping", () => {
     };
     const positions = publicModulePositions(snapshot);
     expect(positions[0].topics.map((topic) => topic.status)).toEqual(["upcoming"]);
+  });
+
+  it("maps completed tasks to completed topics and the next topic to current", () => {
+    const snapshot: PublicShare = {
+      version: 1,
+      title: "Large track",
+      subtitle: "",
+      description: "",
+      owner: "Learner",
+      username: "learner",
+      avatarUrl: null,
+      createdAt: "2026-12-07T00:00:00Z",
+      modules: [{
+        title: "Stress Module",
+        topics: Array.from({ length: 15 }, (_, index) => `Topic ${index + 1}`),
+        questions: [],
+        tasks: Array.from({ length: 15 }, (_, index) => ({ title: `Task ${index + 1}`, done: index < 5 })),
+      }],
+      challenges: [],
+    };
+
+    const statuses = publicModulePositions(snapshot)[0].topics.map((topic) => topic.status);
+    expect(statuses.slice(0, 5)).toEqual(Array(5).fill("completed"));
+    expect(statuses[5]).toBe("current");
+    expect(statuses.slice(6)).toEqual(Array(9).fill("upcoming"));
   });
 });
