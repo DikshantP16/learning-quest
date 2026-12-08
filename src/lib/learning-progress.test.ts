@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderLearningModules, publicModulePositions, trackModulePositions } from "./learning-progress";
+import { orderLearningModules, publicModulePositions, publicShareProgress, trackModulePositions } from "./learning-progress";
 import type { PublicShare, TrackContent } from "./types";
 
 describe("learning progress graph mapping", () => {
@@ -31,9 +31,13 @@ describe("learning progress graph mapping", () => {
           tasks: [{ title: "Style a page", done: true }, { title: "Build a grid", done: false }],
         },
       ],
-      challenges: [],
+      challenges: [
+        { title: "Ship a project", done: true, type: "Project" },
+        { title: "Present the project", done: false, type: "Presentation" },
+      ],
     };
 
+    expect(publicShareProgress(snapshot)).toEqual({ completed: 3, total: 7, percent: 43 });
     const positions = publicModulePositions(snapshot);
     expect(positions[0]).toMatchObject({ completed: 1, total: 3, percent: 33 });
     expect(positions[0].nodes.map((node) => node.title)).toEqual(["Build a page", "Create a form", "Check accessibility"]);

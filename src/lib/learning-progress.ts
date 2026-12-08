@@ -15,6 +15,16 @@ export function orderLearningModules<T extends Pick<LearningModulePosition, "ind
   return [...modules].sort((a, b) => a.index - b.index);
 }
 
+export function publicShareProgress(snapshot: PublicShare) {
+  const tasks = [...snapshot.modules.flatMap((module) => module.tasks), ...snapshot.challenges];
+  const completed = tasks.filter((task) => task.done).length;
+  return {
+    completed,
+    total: tasks.length,
+    percent: tasks.length ? Math.round(completed / tasks.length * 100) : 0,
+  };
+}
+
 export function publicModulePositions(snapshot: PublicShare): LearningModulePosition[] {
   const firstPartialIndex = snapshot.modules.findIndex((module) => {
     const total = module.tasks.length;

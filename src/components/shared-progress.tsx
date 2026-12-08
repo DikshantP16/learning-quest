@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PublicShare } from "@/lib/types";
 import { parsePublicShare } from "@/lib/public-share";
-import { publicModulePositions } from "@/lib/learning-progress";
+import { publicModulePositions, publicShareProgress } from "@/lib/learning-progress";
 import { LearningJourneyGraph } from "./learning-journey-graph";
 import { BookOpen, CircleCheck, Layers3, Link2 } from "lucide-react";
 
@@ -80,9 +80,8 @@ export function SharedProgress({ snapshot: initialSnapshot, token }: { snapshot:
     };
   }, [token]);
 
-  const moduleTasks = snapshot.modules.flatMap((module) => module.tasks);
-  const done = moduleTasks.filter((task) => task.done).length;
-  const percent = moduleTasks.length ? Math.round(done / moduleTasks.length * 100) : 0;
+  const { completed, total, percent } = publicShareProgress(snapshot);
+  const completedChallenges = snapshot.challenges.filter((challenge) => challenge.done).length;
   const completeModules = snapshot.modules.filter((module) => module.tasks.length > 0 && module.tasks.every((task) => task.done)).length;
   const modulePositions = publicModulePositions(snapshot);
 
@@ -118,11 +117,30 @@ export function SharedProgress({ snapshot: initialSnapshot, token }: { snapshot:
           </div>
           <div className="share-profile-metrics" aria-label="Track totals">
             <div><Layers3 aria-hidden="true" /><span>{completeModules} / {snapshot.modules.length}<small>Modules</small></span></div>
-            <div><CircleCheck aria-hidden="true" /><span>{done} / {moduleTasks.length}<small>Steps</small></span></div>
+            <div><CircleCheck aria-hidden="true" /><span>{completed} / {total}<small>{snapshot.challenges.length ? "Steps & challenges" : "Steps"}</small></span></div>
           </div>
         </section>
 
         <LearningJourneyGraph modules={modulePositions} />
+        {snapshot.challenges.length > 0 && (
+          <section className="journey-challenges" aria-label="Track challenges">
+            <div className="journey-challenges-heading">
+              <span>CHALLENGES</span>
+              <strong>{completedChallenges} / {snapshot.challenges.length} complete</strong>
+            </div>
+            <div className="journey-challenge-list">
+              {snapshot.challenges.map((challenge, index) => (
+                <div className={`journey-challenge-node${challenge.done ? " completed" : ""}`} key={`${challenge.title}-${index}`}>
+                  <span className="journey-challenge-node-dot" aria-hidden="true" />
+                  <span>
+                    <small>{challenge.type || "Challenge"} · {challenge.done ? "Completed" : "Upcoming"}</small>
+                    <strong>{challenge.title}</strong>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
