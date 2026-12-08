@@ -1366,6 +1366,11 @@ button:disabled { cursor:not-allowed; opacity:.65; }
 }
 
 /* Compact public learning-timeline redesign */
+html:has(.share-mode),
+body:has(.share-mode) {
+  background-color: #080a14;
+}
+
 body.share-mode {
   background: #0c1022;
   background-image: none;

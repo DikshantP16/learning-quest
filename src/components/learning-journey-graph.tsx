@@ -150,7 +150,7 @@ export function LearningJourneyGraph({ modules }: Props) {
       const segments = [...moduleGeometry.segments, ...topicGeometries.flatMap((geometry) => geometry.segments)]
         .map((segment, index) => ({ ...segment, order: index }));
       const width = graph.clientWidth;
-      const height = graph.scrollHeight;
+      const height = graph.clientHeight;
       const signature = `${width}|${height}|${tracks.map((track) => track.path).join("|")}|${segments.map((segment) => `${segment.key}:${segment.state}`).join("|")}`;
 
       setConnectors((current) => current.signature === signature
