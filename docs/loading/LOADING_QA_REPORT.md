@@ -35,7 +35,8 @@ Local routes were inspected in the integrated browser:
 
 - `/`, `/auth`, and `/qa-dashboard` were checked at widths 320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920, and 2560 px. `documentElement.scrollWidth` equaled `clientWidth` at every sampled width; no horizontal overflow was observed.
 - With reduced motion emulated, a `.lq-skeleton` element had computed `animation-name: none` and `animation-duration: 0s`.
-- With normal motion emulated, delayed feedback was initially hidden, reported a `0.2s` animation delay, and was visible after 240 ms.
+- With normal motion emulated, a pending button kept its original label visible during the `0.12s` delay, then revealed its spinner and pending label without changing width. Status feedback became visible after the same delay.
+- With dark color scheme emulated, the dashboard skeleton used the dark canvas and higher-contrast indigo skeleton colors; feedback colors adapted for both light and dark surfaces.
 - `/share/qa-fixture` showed the expected invalid-link not-found content. The route returned HTTP 200 while rendering that application-level not-found state.
 
 These checks do not substitute for testing the route skeletons under a deliberately slow server response, assistive-technology testing, real account submissions, or a valid live-share session.

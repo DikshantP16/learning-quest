@@ -25,7 +25,7 @@ Skeleton content is decorative and hidden from assistive technology. Each loadin
 
 - `PendingSubmitButton` reads the nearest form action state through React `useFormStatus`, disables submission immediately, sets `aria-busy`, and updates the accessible button name.
 - `PendingLabel` and `DelayedFeedback` support client-side actions and non-form buttons.
-- The pending indicator is hidden for the first 200 ms using CSS, then revealed. This avoids timer-driven React state and prevents brief operations from flashing a spinner. Disabled/busy semantics begin immediately.
+- The pending indicator is revealed after 120 ms using CSS, while the button's original label remains visible until the replacement appears. This avoids a blank/glitchy button during the delay without flashing feedback for very brief operations. Disabled/busy semantics begin immediately.
 - Button labels reserve the pending label's width before an operation starts, preventing the control from resizing when its pending text appears.
 
 Dashboard actions use separate pending state for track writes, profile updates, theme changes, share-link work, and import-file reads. Track writes are serialized because they submit a complete track payload. Import reads use an operation identifier so a stale file read cannot replace newer state; closing or changing the modal invalidates an in-flight read. Other actions remain available when they are unrelated.
@@ -35,6 +35,7 @@ Errors remain visible through the existing contextual error UI. Upload failure r
 ## Motion and accessibility
 
 - Skeleton shimmer and spinners stop animating under `prefers-reduced-motion: reduce`.
+- Skeleton surfaces use the app's lavender/indigo accents, with a higher-contrast dark-system palette for the root dashboard fallback. Action feedback uses the active light/dark theme tokens.
 - Admin shimmer and route-progress animation are reduced to a single near-zero-duration iteration.
 - Status copy is announced through live status regions; decorative skeletons and spinners are hidden from the accessibility tree.
 - Buttons expose their busy state immediately even while their visual pending label is delayed.

@@ -172,7 +172,7 @@
 .admin-audit-detail pre { max-width: 420px; overflow: auto; padding: 10px; border: 1px solid #283650; border-radius: 8px; color: #aebbd0; background: #0b1425; font-size: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .admin-access-loading { min-height: 100vh; }
 .admin-access-loading .admin-app { min-height: 100vh; }
-.admin-loading-block { min-width: 0; height: 10px; display: block; border-radius: 999px; background: linear-gradient(100deg, #111b2d 20%, #1a2840 42%, #111b2d 64%); background-size: 220% 100%; animation: admin-shimmer 1.4s linear infinite; }
+.admin-loading-block { min-width: 0; height: 10px; display: block; border-radius: 999px; background: linear-gradient(100deg, #1b2942 15%, #344663 45%, #1b2942 75%); background-size: 240% 100%; animation: admin-shimmer 2s ease-in-out infinite; }
 .admin-loading-heading { width: min(300px, 60%); height: 36px; margin-bottom: 24px; border-radius: 8px; }
 .admin-loading-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
 .admin-loading-metrics > div { min-height: 100px; display: grid; align-content: space-between; gap: 12px; padding: 15px; border: 1px solid #26344d; border-radius: 12px; background: #111b2d; }
@@ -198,8 +198,8 @@
 .admin-loading-signout { width: 100%; height: 34px; margin-top: 6px; border-radius: 8px; }
 .admin-loading-search { width: min(460px, 60%); height: 37px; border-radius: 9px; }
 .admin-loading-top-status { width: 95px; height: 10px; margin-left: auto; }
-.admin-navigation-progress { position: fixed; z-index: 100; top: 0; right: 0; left: 0; height: 2px; overflow: hidden; background: #9c7cf542; pointer-events: none; }
-.admin-navigation-progress::after { width: 34%; height: 100%; display: block; border-radius: 999px; background: linear-gradient(90deg, #9c7cf5, #45d6a0); content: ""; animation: admin-navigation-progress 1.2s ease-in-out infinite; }
+.admin-navigation-progress { position: fixed; z-index: 100; top: 0; right: 0; left: 0; height: 3px; overflow: hidden; background: #9c7cf574; pointer-events: none; }
+.admin-navigation-progress::after { width: 36%; height: 100%; display: block; border-radius: 999px; background: linear-gradient(90deg, #bba8ff, #45d6a0); box-shadow: 0 0 9px #9c7cf5a6; content: ""; animation: admin-navigation-progress 1.8s ease-in-out infinite; }
 .admin-error-state { max-width: 510px; margin: 10vh auto; padding: 30px; border: 1px solid #293751; border-radius: 14px; background: #111b2d; }
 .admin-error-state p { margin: 12px 0 18px; color: #93a2ba; font-size: 11px; line-height: 1.6; }
 .admin-menu-toggle, .admin-mobile-close, .admin-scrim { display: none; }

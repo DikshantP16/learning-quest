@@ -1246,7 +1246,7 @@ body.share-mode:before { content:""; position:fixed; z-index:0; inset:0; pointer
 .setup-error p,.share-error p { color:var(--muted); line-height:1.65; }
 .setup-error .btn { margin-top:8px; }
 .lq-loading-page { min-height:100vh; color:var(--ink); background:var(--canvas); }
-.lq-skeleton { display:block; flex:0 0 auto; overflow:hidden; border-radius:8px; background:linear-gradient(100deg,#e9e8f0 18%,#f4f3f8 42%,#e9e8f0 66%); background-size:220% 100%; animation:lq-skeleton-shimmer 1.55s linear infinite; }
+.lq-skeleton { display:block; flex:0 0 auto; overflow:hidden; border-radius:8px; background:linear-gradient(100deg,#d9d2ec 15%,#f8f6ff 45%,#d9d2ec 75%); background-size:240% 100%; animation:lq-skeleton-shimmer 2s ease-in-out infinite; }
 .lq-skeleton-line { height:9px; border-radius:999px; }
 .lq-skeleton-line-short { width:34%; }
 .lq-skeleton-line-medium { width:54%; }
@@ -1271,7 +1271,7 @@ body.share-mode:before { content:""; position:fixed; z-index:0; inset:0; pointer
 .dashboard-skeleton .hero { border:1px solid #e7e5ef; background:#f0eef9; box-shadow:none; }
 .dashboard-skeleton .hero:after { display:none; }
 .dashboard-skeleton .hero-progress { min-width:150px; }
-.dashboard-skeleton .hero .lq-skeleton { background:linear-gradient(100deg,#dedbef 18%,#eae8f5 42%,#dedbef 66%); background-size:220% 100%; }
+.dashboard-skeleton .hero .lq-skeleton { background:linear-gradient(100deg,#cfc5ed 15%,#e9e3ff 45%,#cfc5ed 75%); background-size:240% 100%; }
 .dashboard-skeleton .metrics .metric { min-height:64px; }
 .dashboard-skeleton .metric > div { display:grid; flex:1; gap:8px; }
 .dashboard-skeleton .module-card { padding-top:2px; }
@@ -1289,7 +1289,7 @@ body.share-mode:before { content:""; position:fixed; z-index:0; inset:0; pointer
 .lq-share-loading { min-height:100vh; }
 .lq-share-skeleton .brand { margin:0; padding:0; }
 .lq-share-skeleton .share-topbar { min-height:56px; }
-.lq-share-skeleton .lq-skeleton { background:linear-gradient(100deg,#252d49 18%,#333d5d 42%,#252d49 66%); background-size:220% 100%; }
+.lq-share-skeleton .lq-skeleton { background:linear-gradient(100deg,#343d5e 15%,#515d80 45%,#343d5e 75%); background-size:240% 100%; }
 .lq-share-skeleton .share-private-note { color:#abb4ca; }
 main.lq-share-loading .lq-share-skeleton .share-profile-strip { grid-template-columns:minmax(0,1.15fr) minmax(160px,.75fr) minmax(220px,1fr); min-height:96px; gap:12px; }
 main.lq-share-loading .lq-share-skeleton .share-profile { gap:12px; padding-right:12px; }
@@ -1318,17 +1318,37 @@ main.lq-share-loading .lq-share-skeleton .share-profile-metrics { min-width:0; }
   .lq-share-module-head { grid-template-columns:30px minmax(0,1fr); }
   .lq-share-module-head .lq-skeleton-track { grid-column:2; width:100%; }
 }
-.loading-spinner { width:13px; height:13px; display:inline-block; flex:0 0 13px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:lq-spinner-rotate .8s linear infinite; vertical-align:middle; }
+@media (prefers-color-scheme: dark) {
+  .lq-loading-page:not(.lq-auth-skeleton) { --ink:#eef0fa; --canvas:#10111c; }
+  .dashboard-skeleton .sidebar,
+  .dashboard-skeleton .metric,
+  .dashboard-skeleton .module-card { border-color:#292b43; color:#eef0fa; background:#171829; }
+  .dashboard-skeleton .sidebar { border-right-color:#292b43; }
+  .dashboard-skeleton .sidebar-divider,
+  .dashboard-skeleton .account-card,
+  .dashboard-skeleton .task-row { border-color:#292b43; }
+  .dashboard-skeleton .continue-learning { border-color:#36304e; background:linear-gradient(120deg,#1b1b2f,#25213c 58%,#173033); }
+  .dashboard-skeleton .hero { border-color:#3a315a; background:linear-gradient(110deg,#3b2e68,#262d49); }
+  .dashboard-skeleton .lq-skeleton { background:linear-gradient(100deg,#29263d 15%,#453b60 45%,#29263d 75%); background-size:240% 100%; }
+  .dashboard-skeleton .hero .lq-skeleton { background:linear-gradient(100deg,#514575 15%,#6b5b98 45%,#514575 75%); background-size:240% 100%; }
+}
+.loading-spinner { width:16px; height:16px; display:inline-block; flex:0 0 16px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:lq-spinner-rotate .8s linear infinite; vertical-align:middle; }
 @keyframes lq-spinner-rotate { to { transform:rotate(360deg); } }
 .pending-label { position:relative; display:inline-grid; vertical-align:middle; }
 .pending-label-rest { grid-area:1 / 1; display:inline-flex; align-items:center; gap:inherit; }
-.pending-label.is-pending .pending-label-rest { visibility:hidden; }
+.pending-label.is-pending .pending-label-rest { animation:lq-feedback-hide 0s linear 120ms forwards; }
 .pending-label-feedback { grid-area:1 / 1; display:flex; align-items:center; justify-content:center; gap:7px; visibility:hidden; white-space:nowrap; }
-.pending-label.is-pending .pending-label-feedback { animation:lq-feedback-reveal 0s linear 200ms forwards; }
-.delayed-loading-feedback { visibility:hidden; animation:lq-feedback-reveal 0s linear 200ms forwards; }
+.pending-label.is-pending .pending-label-feedback { animation:lq-feedback-reveal 0s linear 120ms forwards; }
+.delayed-loading-feedback { display:inline-flex; align-items:center; gap:8px; visibility:hidden; color:var(--purple); font-weight:700; animation:lq-feedback-reveal 0s linear 120ms forwards; }
+.username-feedback .delayed-loading-feedback { animation-delay:0s; }
 @keyframes lq-feedback-reveal { to { visibility:visible; } }
-.operation-feedback { min-height:18px; display:flex; align-items:center; gap:7px; margin:0 0 4px; color:var(--muted); font-size:10px; }
-.modal-pending { display:flex; align-items:center; gap:7px; margin:0 0 12px; color:var(--muted); font-size:10px; }
+.operation-feedback { min-height:18px; display:flex; align-items:center; gap:7px; margin:0 0 4px; color:var(--muted); font-size:11px; }
+.modal-pending { display:flex; align-items:center; gap:7px; margin:0 0 12px; color:var(--muted); font-size:11px; }
+.operation-feedback .delayed-loading-feedback,
+.modal-pending .delayed-loading-feedback { min-height:30px; padding:6px 10px; border:1px solid #ddd6f4; border-radius:999px; color:#6346ce; background:#f0edff; }
+.theme-dark .operation-feedback .delayed-loading-feedback,
+.theme-dark .modal-pending .delayed-loading-feedback { border-color:#443b63; color:#c9bdff; background:#25213a; }
+@keyframes lq-feedback-hide { to { visibility:hidden; } }
 @media (prefers-reduced-motion: reduce) {
   .lq-skeleton,.loading-spinner { animation:none !important; }
 }
