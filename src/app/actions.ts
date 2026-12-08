@@ -7,7 +7,15 @@ import { getSupabaseConfigMessage, hasAdminKey, isSupabaseConfigured } from "@/l
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { trackSchema } from "@/lib/track-schema";
 import type { TrackContent } from "@/lib/types";
-import { safeRedirectTarget } from "@/lib/auth-validation";
+import { getSignInErrorMessage, getSignUpErrorMessage } from "@/lib/auth-error-messages";
+import {
+  normalizeUsername,
+  safeRedirectTarget,
+  usernameSuggestions,
+  validateEmail,
+  validatePassword,
+  validateUsername,
+} from "@/lib/auth-validation";
 import { getSiteUrl } from "@/lib/site-url";
 
 export type FormState = { error?: string; message?: string };
@@ -28,19 +36,42 @@ export async function signInAction(_state: FormState, formData: FormData): Promi
   const next = safeRedirectTarget(String(formData.get("next") || ""));
   if (!identifier || !password) return { error: "Enter your username or email and password." };
 
-  let email = identifier.toLowerCase();
-  if (!identifier.includes("@")) {
-    if (!/^[a-zA-Z0-9_]{3,24}$/.test(identifier)) return { error: "Enter a valid username or email." };
-    if (!hasAdminKey()) return { error: "Username sign-in is not configured. Add the server-only Supabase service role key." };
-    const admin = createSupabaseAdminClient();
-    const { data: profile, error } = await admin.from("profiles").select("email").eq("username", identifier.toLowerCase()).maybeSingle();
-    if (error || !profile?.email) return { error: "Username/email or password is incorrect." };
-    email = profile.email;
+  let email = "";
+  if (identifier.includes("@")) {
+    const emailError = validateEmail(identifier);
+    if (emailError) return { error: emailError };
+    email = identifier.toLowerCase();
+  } else {
+    const username = normalizeUsername(identifier);
+    if (!/^[a-z0-9_]{3,24}$/.test(username)) return { error: "Enter a valid username or email address." };
+    if (!hasAdminKey()) {
+      return { error: "Username sign-in is temporarily unavailable. Try signing in with your email address." };
+    }
+
+    try {
+      const admin = createSupabaseAdminClient();
+      const { data: profile, error } = await admin.from("profiles").select("email").eq("username", username).maybeSingle();
+      if (error) {
+        console.error("Username sign-in lookup failed", { code: error.code });
+        return { error: "We couldn't look up that username right now. Try again or sign in with your email." };
+      }
+      if (!profile?.email) return { error: getSignInErrorMessage() };
+      email = profile.email;
+    } catch (error) {
+      console.error("Username sign-in lookup failed", error instanceof Error ? error.name : "Unknown error");
+      return { error: "We couldn't look up that username right now. Try again or sign in with your email." };
+    }
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: "Username/email or password is incorrect." };
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return { error: getSignInErrorMessage(error.code) };
+  } catch (error) {
+    console.error("Password sign-in failed", error instanceof Error ? error.name : "Unknown error");
+    return { error: "We couldn't reach the sign-in service. Check your connection and try again." };
+  }
+
   revalidatePath("/", "layout");
   redirect(next);
 }
@@ -49,28 +80,24 @@ export async function checkUsernameAction(username: string): Promise<{
   status: "available" | "taken" | "invalid" | "reserved" | "unavailable";
   suggestions?: string[];
 }> {
-  const normalized = username.trim().toLowerCase();
-  if (!/^[a-zA-Z0-9_]{3,24}$/.test(normalized)) {
-    return { status: "invalid" };
+  const normalized = normalizeUsername(username);
+  const validationError = validateUsername(normalized);
+  if (validationError) {
+    return { status: validationError.includes("reserved") ? "reserved" : "invalid" };
   }
-  const reserved = new Set([
-    "admin", "administrator", "support", "help", "root", "learningquest",
-    "learning_quest", "moderator", "system", "null", "undefined",
-  ]);
-  if (reserved.has(normalized)) return { status: "reserved" };
   if (!isSupabaseConfigured() || !hasAdminKey()) return { status: "unavailable" };
 
   try {
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin.from("profiles").select("id").eq("username", normalized).maybeSingle();
-    if (error) return { status: "unavailable" };
+    if (error) {
+      console.error("Username availability check failed", { code: error.code });
+      return { status: "unavailable" };
+    }
     if (!data) return { status: "available" };
-    const base = normalized.replace(/[^a-z0-9_]/g, "").slice(0, 14) || "learner";
-    return {
-      status: "taken",
-      suggestions: [`${base}.dev`, `${base}_${27}`, `${base}.learn`, `dev.${base}`].slice(0, 4),
-    };
-  } catch {
+    return { status: "taken", suggestions: usernameSuggestions(normalized) };
+  } catch (error) {
+    console.error("Username availability check failed", error instanceof Error ? error.name : "Unknown error");
     return { status: "unavailable" };
   }
 }
@@ -99,7 +126,7 @@ export async function resendSignupVerificationAction(
 export async function signUpAction(_state: AuthFormState, formData: FormData): Promise<AuthFormState> {
   if (!isSupabaseConfigured()) return missingSupabase();
   const displayName = String(formData.get("displayName") || "").trim();
-  const username = String(formData.get("username") || "").trim().toLowerCase();
+  const username = normalizeUsername(String(formData.get("username") || ""));
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   const confirmPassword = String(formData.get("confirmPassword") || "");
@@ -107,12 +134,12 @@ export async function signUpAction(_state: AuthFormState, formData: FormData): P
 
   const fieldErrors: Record<string, string> = {};
   if (!displayName || displayName.length > 80) fieldErrors.displayName = "Enter your name (up to 80 characters).";
-  if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) fieldErrors.username = "Username must be 3–24 characters: letters, numbers, and underscores.";
-  if (["admin", "administrator", "support", "help", "root", "learningquest", "learning_quest", "moderator", "system", "null", "undefined"].includes(username)) {
-    fieldErrors.username = "That username is reserved.";
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) fieldErrors.email = "Enter a valid email address.";
-  if (password.length < 12 || password.length > 128) fieldErrors.password = "Use 12–128 characters.";
+  const usernameError = validateUsername(username);
+  if (usernameError) fieldErrors.username = usernameError;
+  const emailError = validateEmail(email);
+  if (emailError) fieldErrors.email = emailError;
+  const passwordError = validatePassword(password);
+  if (passwordError) fieldErrors.password = passwordError;
   if (confirmPassword !== password) fieldErrors.confirmPassword = "Passwords do not match.";
   if (Object.keys(fieldErrors).length) return { fieldErrors };
   if (avatar instanceof File && (avatar.size > 8 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(avatar.type))) {
@@ -120,37 +147,70 @@ export async function signUpAction(_state: AuthFormState, formData: FormData): P
   }
   if (avatar instanceof File && !hasAdminKey()) return { error: "Profile-photo setup is incomplete. Add the server-only Supabase service role key, or create the account without a photo and add it later." };
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { display_name: displayName, username },
-      emailRedirectTo: new URL("/auth/callback", getSiteUrl()).toString(),
-    },
-  });
-  if (error) {
-    return {
-      error: error.message.toLowerCase().includes("username")
-        ? "That username is already taken. Try another."
-        : "We couldn't create your account. Check the details or try signing in.",
-    };
+  if (!hasAdminKey()) {
+    return { error: "We couldn't verify username availability. Please try again later." };
   }
-  if (avatar instanceof File && data.user) {
+
+  try {
+    const admin = createSupabaseAdminClient();
+    const { data: existingProfile, error: usernameError } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("username", username)
+      .maybeSingle();
+    if (usernameError) {
+      console.error("Signup username check failed", { code: usernameError.code });
+      return { error: "We couldn't verify username availability. Please try again in a moment." };
+    }
+    if (existingProfile) {
+      return { fieldErrors: { username: "That username is already taken. Choose another." } };
+    }
+  } catch (error) {
+    console.error("Signup username check failed", error instanceof Error ? error.name : "Unknown error");
+    return { error: "We couldn't verify username availability. Please try again in a moment." };
+  }
+
+  type ServerSupabaseClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+  type SignupData = Awaited<ReturnType<ServerSupabaseClient["auth"]["signUp"]>>["data"];
+  let data: SignupData;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const result = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { display_name: displayName, username },
+        emailRedirectTo: new URL("/auth/callback", getSiteUrl()).toString(),
+      },
+    });
+    if (result.error) return { error: getSignUpErrorMessage(result.error) };
+    data = result.data;
+  } catch (error) {
+    console.error("Account signup failed", error instanceof Error ? error.name : "Unknown error");
+    return { error: "We couldn't reach the account service. Check your connection and try again." };
+  }
+
+  const isObfuscatedExistingUser = data.user?.identities?.length === 0;
+  if (avatar instanceof File && data.user && !isObfuscatedExistingUser) {
     const extension = avatar.type === "image/png" ? "png" : avatar.type === "image/webp" ? "webp" : "jpg";
     const path = `${data.user.id}/profile.${extension}`;
-    const admin = createSupabaseAdminClient();
-    const { error: uploadError } = await admin.storage.from("avatars").upload(path, avatar, { contentType: avatar.type, upsert: true });
-    if (uploadError) return { error: "Your account was created, but the photo could not be uploaded. Sign in and add it from your profile." };
-    const { error: profileError } = await admin.from("profiles").update({ avatar_path: path }).eq("id", data.user.id);
-    if (profileError) return { error: "Your account was created, but the profile photo could not be linked. Sign in and try again." };
+    try {
+      const admin = createSupabaseAdminClient();
+      const { error: uploadError } = await admin.storage.from("avatars").upload(path, avatar, { contentType: avatar.type, upsert: true });
+      if (uploadError) return { error: "Your account was created, but the photo could not be uploaded. Sign in and add it from your profile." };
+      const { error: profileError } = await admin.from("profiles").update({ avatar_path: path }).eq("id", data.user.id);
+      if (profileError) return { error: "Your account was created, but the photo could not be linked. Sign in and try again." };
+    } catch (error) {
+      console.error("Signup avatar setup failed", error instanceof Error ? error.name : "Unknown error");
+      return { error: "Your account was created, but the photo could not be saved. Sign in and add it from your profile." };
+    }
   }
   if (data.session) {
     revalidatePath("/", "layout");
     redirect("/");
   }
   return {
-    message: "Check your email to confirm your new account, then sign in.",
+    message: "If this email is new, check your inbox to confirm the account. If you already have an account, sign in or reset your password.",
     destinationEmail: email,
   };
 }
@@ -293,9 +353,10 @@ export async function endStudySessionAction(sessionId: string): Promise<{ ok: bo
 
 export async function updateProfileAction(formData: FormData): Promise<FormState> {
   const displayName = String(formData.get("displayName") || "").trim();
-  const username = String(formData.get("username") || "").trim().toLowerCase();
+  const username = normalizeUsername(String(formData.get("username") || ""));
   if (!displayName || displayName.length > 80) return { error: "Enter your name (up to 80 characters)." };
-  if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return { error: "Username must be 3–24 characters using letters, numbers, and underscores." };
+  const usernameError = validateUsername(username);
+  if (usernameError) return { error: usernameError };
   try {
     const { supabase, user } = await authenticatedClient();
     const { error } = await supabase.from("profiles").update({ display_name: displayName, username }).eq("id", user.id);

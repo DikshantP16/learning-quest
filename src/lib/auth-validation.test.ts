@@ -23,6 +23,7 @@ describe("auth validation", () => {
     const suggestions = usernameSuggestions("Dikshant!");
     expect(suggestions.length).toBeGreaterThan(0);
     expect(suggestions.every((item) => item.length <= 24)).toBe(true);
+    expect(suggestions.every((item) => /^[a-z0-9_]{3,24}$/.test(item))).toBe(true);
   });
 
   it("validates email addresses without accepting whitespace", () => {

@@ -33,7 +33,7 @@ export function validateUsername(value: string) {
 
 export function usernameSuggestions(value: string) {
   const base = normalizeUsername(value).replace(/[^a-z0-9_]/g, "").replace(/^[_]+|[_]+$/g, "").slice(0, 14) || "learner";
-  const suffixes = ["_27", ".dev", ".learn"];
+  const suffixes = ["_27", "_dev", "_learn"];
   return suffixes.map((suffix) => `${base}${suffix}`.slice(0, 24)).filter((item, index, list) => list.indexOf(item) === index);
 }
 
