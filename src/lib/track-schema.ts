@@ -108,12 +108,17 @@ function newId() {
   return crypto.randomUUID();
 }
 
+function validateNormalizedTrack(track: TrackContent): TrackContent {
+  trackSchema.parse(track);
+  return track;
+}
+
 export function normalizeImportedTrack(value: unknown): TrackContent {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Paste a JSON object for a Learning Quest track or export.");
   const record = value as Record<string, unknown>;
   if (record.format === "trackwell-progress") {
     const data = legacyExportSchema.parse(value);
-    return {
+    return validateNormalizedTrack({
       id: newId(), title: data.title, subtitle: data.subtitle || "", description: data.description,
       modules: data.modules.map((module) => ({
         id: newId(), title: module.title, topics: module.topics, questions: module.questions,
@@ -121,11 +126,11 @@ export function normalizeImportedTrack(value: unknown): TrackContent {
       })),
       challenges: data.challenges.map((task) => ({ id: newId(), ...task })),
       rewards: data.rewards,
-    };
+    });
   }
   if (record.format === "learning-quest-content") {
     const data = learningContentSchema.parse(value);
-    return {
+    return validateNormalizedTrack({
       id: newId(), title: data.track.name, subtitle: data.track.subtitle || "",
       description: data.track.description,
       modules: data.modules.map((module) => ({
@@ -134,17 +139,20 @@ export function normalizeImportedTrack(value: unknown): TrackContent {
         questions: module.questions,
         tasks: module.tasks.map((title) => ({ id: newId(), title, done: false })),
       })),
-      challenges: [...data.coding, ...data.machine].map((title) => ({ id: newId(), title, done: false, type: "Challenge" })),
+      challenges: [
+        ...data.coding.map((title) => ({ id: newId(), title, done: false, type: "Coding" })),
+        ...data.machine.map((title) => ({ id: newId(), title, done: false, type: "Build" })),
+      ],
       rewards: data.rewards,
-    };
+    });
   }
   const data = basicTrackSchema.parse(value);
-  return {
+  return validateNormalizedTrack({
     id: newId(), title: data.title, subtitle: "", description: data.description || "",
     modules: data.modules.map((module) => ({
       id: newId(), title: module.title, topics: [], questions: [],
       tasks: module.tasks.map((title) => ({ id: newId(), title, done: false })),
     })),
     challenges: [], rewards: [],
-  };
+  });
 }

@@ -270,7 +270,7 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
     setValidation("");
     if (!text.trim()) return;
     if (text.length > 700_000) {
-      setValidation("This JSON is too large to import. Keep it under 700 KB or split it into smaller tracks.");
+      setValidation("This track file is too large to import. Keep it under 700 KB or split it into smaller tracks.");
       return;
     }
     try {
@@ -292,13 +292,23 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
 
   async function readImportFile(file: File) {
     const requestId = ++importReadIdRef.current;
+    setFileReadPending(false);
+    setFileReadName("");
+    if (!/\.(learningtrack|json)$/i.test(file.name)) {
+      setValidation("Choose a .learningtrack or .json file.");
+      return;
+    }
+    if (file.size > 700_000) {
+      setValidation("This track file is too large to import. Keep it under 700 KB or split it into smaller tracks.");
+      return;
+    }
     setFileReadName(file.name);
     setFileReadPending(true);
     try {
       const text = await file.text();
       if (requestId === importReadIdRef.current) validateImportText(text);
     } catch {
-      if (requestId === importReadIdRef.current) setValidation("Could not read the selected JSON file.");
+      if (requestId === importReadIdRef.current) setValidation("Could not read the selected track file.");
     } finally {
       if (requestId === importReadIdRef.current) {
         setFileReadPending(false);
@@ -307,7 +317,7 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
     }
   }
 
-  async function addTrackFromJson() {
+  async function addTrackFromImport() {
     try {
       const parsed = JSON.parse(importText);
       const normalized = normalizeImportedTrack(parsed);
@@ -324,7 +334,8 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
     const name = String(formData.get("learnerName") || profile.displayName).trim() || "Learner";
     const level = String(formData.get("level") || "Beginner");
     const goal = String(formData.get("goal") || "Learn a skill deeply");
-    setGeneratedPrompt(`Create a practical learning track as valid JSON only.\n\nLearner: ${name}\nGoal: ${request}\nCurrent level: ${level}\nPrimary outcome: ${goal}\n\nReturn an object with exactly this shape: {"format":"learning-quest-content","schemaVersion":1,"track":{"name":"Track name","subtitle":"Short outcome","description":"Brief description"},"modules":[{"title":"Module name","topics":["Topic"],"questions":["Review question"],"tasks":["Observable step"]}],"coding":[],"machine":[],"rewards":[]}. Include 3–8 modules with clear, achievable steps. Use strings for topics and tasks. Put coding exercises in "coding" and hands-on challenges in "machine". Do not add markdown fences or any text outside the JSON.`);
+    const fileName = request.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "learning-track";
+    setGeneratedPrompt(`Create a practical Learning Quest track as a downloadable UTF-8 file named "${fileName}.learningtrack". Its contents must be one valid JSON object matching the structure below. If you cannot create a downloadable file, return the raw JSON only so I can save it with the .learningtrack extension.\n\nLearner: ${name}\nGoal: ${request}\nCurrent level: ${level}\nPrimary outcome: ${goal}\n\nUse this format: {"format":"learning-quest-content","schemaVersion":1,"track":{"ownerName":"${name}","name":"Track name","subtitle":"Short outcome","description":"Brief description"},"modules":[{"title":"Module name","topics":[{"title":"Topic","subtopics":["Subtopic"]}],"questions":["Review question"],"tasks":["Observable step"]}],"coding":["Coding exercise"],"machine":["Hands-on challenge"],"rewards":[]}. Include 3–8 modules with achievable steps. Topics may be strings or objects with a title and optional subtopics; tasks, coding, and machine entries must be strings. Put programming exercises in "coding" and hands-on build challenges in "machine". Include rewards when useful. Do not add markdown fences or text outside the JSON.`);
   }
 
   async function createShare() {
@@ -571,9 +582,9 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
         {modal.type === "import" && <div className="import-modal-content">
           <form action={createPrompt} className="import-fields"><div className="field"><label htmlFor="learner-request">What do you want to learn or achieve?</label><textarea id="learner-request" name="request" placeholder="e.g. Python basics for backend job interviews" /></div><div className="import-field-grid"><div className="field"><label htmlFor="learner-level">Current level</label><select id="learner-level" name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div><div className="field"><label htmlFor="learner-goal">Main goal</label><select id="learner-goal" name="goal"><option>Learn a skill deeply</option><option>Job interview preparation</option><option>Build real-world projects</option><option>Certification preparation</option><option>Academic study</option></select></div></div><div className="field"><label htmlFor="learner-name">Display name</label><input id="learner-name" name="learnerName" defaultValue={profile.displayName} maxLength={80} /></div><button className="btn btn-primary">Generate AI prompt</button></form>
           {generatedPrompt && <div className="field generated-prompt-field"><label htmlFor="generated-prompt">Ready-to-share prompt</label><textarea id="generated-prompt" readOnly value={generatedPrompt} /><button className="btn" type="button" onClick={() => navigator.clipboard.writeText(generatedPrompt).then(() => notice("Prompt copied."), () => setError("Could not copy automatically."))}><Copy />Copy prompt</button></div>}
-          <div className="field import-json-field"><label htmlFor="import-json">Upload or paste the AI’s JSON response</label><input id="import-json-file" className="sr-only import-file-input" type="file" accept=".json,application/json" disabled={fileReadPending} onChange={(event) => { const input = event.currentTarget; const file = input.files?.[0]; input.value = ""; if (!file) return; if (file.size > 700_000) { setValidation("This JSON is too large to import. Keep it under 700 KB or split it into smaller tracks."); return; } void readImportFile(file); }} /><label htmlFor="import-json-file" className={`btn import-file-label${fileReadPending ? " disabled" : ""}`} aria-disabled={fileReadPending}><Upload />Choose JSON file</label>{fileReadPending && <p className="modal-pending" role="status"><span className="sr-only">Reading {fileReadName}…</span><DelayedFeedback aria-hidden="true"><LoadingSpinner />Reading {fileReadName}…</DelayedFeedback></p>}<textarea id="import-json" value={importText} onChange={(event) => validateImport(event.target.value)} placeholder='{"title":"Track name","modules":[...]}' /></div>
+          <div className="field import-json-field"><label htmlFor="import-json">Upload or paste an AI .learningtrack or JSON file</label><input id="import-json-file" className="sr-only import-file-input" type="file" accept=".learningtrack,.json,application/json" disabled={fileReadPending} onChange={(event) => { const input = event.currentTarget; const file = input.files?.[0]; input.value = ""; if (file) void readImportFile(file); }} /><label htmlFor="import-json-file" className={`btn import-file-label${fileReadPending ? " disabled" : ""}`} aria-disabled={fileReadPending}><Upload />Choose .learningtrack or JSON</label>{fileReadPending && <p className="modal-pending" role="status"><span className="sr-only">Reading {fileReadName}…</span><DelayedFeedback aria-hidden="true"><LoadingSpinner />Reading {fileReadName}…</DelayedFeedback></p>}<textarea id="import-json" value={importText} onChange={(event) => validateImport(event.target.value)} placeholder="Paste the raw JSON contents of your track file" /></div>
           {validation && <p className={`validation ${validation.startsWith("Looks good") ? "ok" : "bad"}`} role="status">{validation}</p>}
-          <div className="modal-actions"><button className="btn" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" disabled={trackPending || fileReadPending || !validation.startsWith("Looks good")} aria-busy={trackPending || undefined} aria-label={trackPending ? "Saving track…" : undefined} onClick={addTrackFromJson}><PendingLabel pending={trackPending} label="Saving track…">Check & create track</PendingLabel></button></div>
+          <div className="modal-actions"><button className="btn" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" disabled={trackPending || fileReadPending || !validation.startsWith("Looks good")} aria-busy={trackPending || undefined} aria-label={trackPending ? "Saving track…" : undefined} onClick={addTrackFromImport}><PendingLabel pending={trackPending} label="Saving track…">Check & create track</PendingLabel></button></div>
         </div>}
       </section>
     </div>}
