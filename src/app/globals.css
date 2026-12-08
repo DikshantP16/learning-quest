@@ -3370,3 +3370,64 @@ body.share-mode {
     transform: none;
   }
 }
+
+/* Keep topic markers and their measured SVG connector on the same grid center. */
+.share-mode .journey-graph {
+  --journey-topic-gutter: 28px;
+}
+
+.share-mode .journey-node-row {
+  grid-template-columns: var(--journey-topic-gutter) minmax(0, 1fr);
+}
+
+.share-mode .journey-node-column {
+  display: grid;
+  width: var(--journey-topic-gutter);
+  min-width: var(--journey-topic-gutter);
+  place-items: center;
+}
+
+.share-mode .journey-node {
+  box-sizing: border-box;
+  justify-self: center;
+  align-self: center;
+  margin: 0;
+}
+
+.share-mode .journey-module-node.current {
+  isolation: isolate;
+}
+
+.share-mode .journey-module-node.current::after {
+  position: absolute;
+  z-index: -1;
+  inset: -7px;
+  border: 1px solid #d59aff99;
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+  animation: journey-module-ripple 2.4s ease-out infinite;
+}
+
+.share-mode .journey-module-node.completed {
+  box-shadow: 0 0 0 3px #27d98224, 0 0 14px #27d98288;
+}
+
+@keyframes journey-module-ripple {
+  0% { opacity: .8; transform: scale(.78); }
+  75%, 100% { opacity: 0; transform: scale(1.7); }
+}
+
+@media (max-width: 650px) {
+  .share-mode .journey-graph {
+    --journey-topic-gutter: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-mode .journey-module-node.current::after {
+    animation: none;
+    opacity: .35;
+    transform: none;
+  }
+}

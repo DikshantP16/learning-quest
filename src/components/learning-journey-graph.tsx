@@ -164,22 +164,27 @@ export function LearningJourneyGraph({ modules }: Props) {
 
     scheduleMeasure();
     window.addEventListener("resize", scheduleMeasure);
+    graph.addEventListener("transitionend", scheduleMeasure);
     if (typeof ResizeObserver === "undefined") {
       return () => {
         cancelAnimationFrame(frame);
         window.removeEventListener("resize", scheduleMeasure);
+        graph.removeEventListener("transitionend", scheduleMeasure);
       };
     }
 
     const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(graph);
-    graph.querySelectorAll(".journey-module-item").forEach((item) => observer.observe(item));
+    graph.querySelectorAll(
+      ".journey-module-item, .journey-path-shell, [data-module-node], [data-topic-node]",
+    ).forEach((item) => observer.observe(item));
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", scheduleMeasure);
+      graph.removeEventListener("transitionend", scheduleMeasure);
     };
-  }, [orderedModules.length]);
+  }, [expanded, orderedModules.length]);
 
   useEffect(() => {
     const graph = graphRef.current;
