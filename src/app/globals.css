@@ -1366,6 +1366,12 @@ button:disabled { cursor:not-allowed; opacity:.65; }
 }
 
 /* Compact public learning-timeline redesign */
+html,
+body {
+  min-height: 100%;
+  background: #080b14;
+}
+
 body.share-mode {
   background: #0c1022;
   background-image: none;
@@ -1831,6 +1837,175 @@ body.share-mode:before {
 
   .share-mode .journey-module-toggle {
     grid-template-columns: 42px minmax(150px, 1fr) 90px 44px 82px 18px;
+  }
+}
+
+/* Public share: shared timeline grid, motion, and full-document background */
+.share-mode {
+  min-height: 100svh;
+  overflow-x: clip;
+  background: #080b14;
+}
+
+.share-mode .share-view {
+  position: relative;
+  z-index: 1;
+  min-height: 100svh;
+}
+
+.share-mode .share-topbar,
+.share-profile-strip,
+.share-mode .journey-section {
+  animation: share-page-reveal .45s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.share-profile-strip {
+  animation-delay: 80ms;
+}
+
+.share-profile-metrics div,
+.share-progress-heading {
+  animation: share-stat-reveal .35s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.share-profile-metrics div:nth-child(1) { animation-delay: 320ms; }
+.share-profile-metrics div:nth-child(2) { animation-delay: 380ms; }
+.share-progress-heading { animation-delay: 300ms; }
+
+.share-progress-bar i {
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: journey-progress-fill .65s cubic-bezier(.22, 1, .36, 1) 280ms both;
+}
+
+.share-mode .journey-section {
+  animation-delay: 180ms;
+}
+
+.share-mode .journey-graph {
+  --timeline-gutter: 64px;
+  padding-left: var(--timeline-gutter);
+}
+
+.share-mode .journey-module-item {
+  min-height: 52px;
+}
+
+.share-mode .journey-module-node {
+  left: 13px;
+  width: 26px;
+  height: 26px;
+  transition: transform .18s, border-color .18s, background .18s, box-shadow .18s;
+}
+
+.share-mode .journey-module-node.current {
+  animation: journey-current-breathe 2.6s ease-in-out infinite;
+}
+
+.share-mode .journey-module-node.completed {
+  animation: journey-module-pop .32s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.share-mode .journey-module-toggle > svg {
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+
+.share-mode .journey-module-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+
+.share-mode .journey-path-shell {
+  transition: grid-template-rows .36s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
+}
+
+.share-mode .journey-path {
+  padding-left: 12px;
+  padding-right: 14px;
+}
+
+.share-mode .journey-node-row {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+
+.share-mode .journey-node-column {
+  width: 28px;
+  min-width: 28px;
+}
+
+.share-mode .journey-node.current {
+  box-shadow: 0 0 0 2px #ad52e354, 0 0 10px #b34cf44d;
+  animation: journey-current-breathe 2.6s ease-in-out infinite;
+}
+
+.share-mode .journey-node.completed {
+  box-shadow: 0 0 8px #28d98255;
+}
+
+.share-mode .journey-node-row:hover .journey-node-card {
+  background: #ffffff08;
+}
+
+@keyframes share-page-reveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes share-stat-reveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes journey-progress-fill {
+  to { transform: scaleX(1); }
+}
+
+@media (max-width: 650px) {
+  .share-mode .journey-graph {
+    --timeline-gutter: 38px;
+  }
+
+  .share-mode .journey-module-node {
+    left: 13px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .share-mode .journey-node-card,
+  .share-mode .journey-node-card.completed,
+  .share-mode .journey-node-card.current,
+  .share-mode .journey-node-card.upcoming {
+    gap: 6px;
+  }
+
+  .share-mode .journey-node-card time {
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-mode,
+  .share-mode * {
+    scroll-behavior: auto;
+  }
+
+  .share-mode .share-topbar,
+  .share-profile-strip,
+  .share-mode .journey-section,
+  .share-profile-metrics div,
+  .share-progress-heading,
+  .share-progress-bar i,
+  .share-mode .journey-module-node,
+  .share-mode .journey-node {
+    animation: none !important;
+  }
+
+  .share-progress-bar i {
+    transform: scaleX(1);
+  }
+
+  .share-mode .journey-module-toggle > svg,
+  .share-mode .journey-path-shell {
+    transition: none;
   }
 }
 
@@ -3368,5 +3543,30 @@ body.share-mode {
     animation: none;
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Final share-page timeline geometry overrides */
+.share-mode .journey-graph {
+  --timeline-gutter: 64px;
+  padding-left: var(--timeline-gutter);
+}
+
+.share-mode .journey-module-node {
+  left: 13px;
+  right: auto;
+  width: 26px;
+  height: 26px;
+}
+
+@media (max-width: 650px) {
+  .share-mode .journey-graph {
+    --timeline-gutter: 38px;
+  }
+
+  .share-mode .journey-module-node {
+    left: 13px;
+    width: 26px;
+    height: 26px;
   }
 }
