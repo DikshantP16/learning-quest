@@ -1,0 +1,50 @@
+# Loading and transition QA report
+
+## Summary
+
+Context-specific route skeletons and scoped action feedback are implemented. Automated checks and local responsive/motion checks passed. Browser QA did not have an authenticated admin account or a valid public-share token, and route skeletons were not held on screen long enough to visually inspect their transition in a real slow-data scenario.
+
+No loading-system changes were deployed.
+
+## Feature matrix
+
+| Area | Implementation | Verification and status |
+|---|---|---|
+| Startup and landing | Root route boundary uses the dashboard skeleton; the public landing page is server-rendered. There is no separate app-boot progress indicator. | Landing page rendered locally and had no horizontal overflow at all tested widths. The root fallback was not artificially delayed for a visual transition check. |
+| Dashboard | Workspace skeleton and scoped feedback for track, profile, theme, share, and import-read actions. | `/qa-dashboard` rendered the fixture correctly. No horizontal overflow at tested widths. No server action was submitted during QA, so mutation latency/error behavior was not exercised in the browser. |
+| Navigation | Admin links expose Next link-pending feedback; route-level skeletons are available. | Production build compiled the admin route boundaries. A slow admin navigation transition was not simulated. |
+| Tracks, modules, and topics | Track mutations share a serialization lock; module/step actions have contextual pending feedback. | Dashboard fixture content was visually present. Mutation and topic-specific latency paths were not exercised; topics do not have a separate route. |
+| AI generation | No remote generation workflow; the current feature builds a prompt locally. | No staged AI loader or percentage was added. |
+| Study sessions, practice, rewards | These routes/features are not implemented. | Not applicable; no speculative loading UI added. |
+| Forms | Account skeleton and delayed submit feedback for form actions. | `/auth` rendered sign-in correctly. Responsive overflow check passed. Login/signup submissions were not exercised. |
+| Admin | Access-check Suspense fallback, page-specific skeletons, and navigation progress indicator. | Production build compiled all admin routes. No authorized admin session was available to inspect the skeletons in-browser; admin data workflows were not exercised. |
+| Public sharing | Public-share skeleton; existing valid-token page and polling behavior are unchanged. | `/share/qa-fixture` rendered the expected “Page not found” UI. No valid token was available, so live updates and the successful loading path were not verified. |
+
+## Automated checks
+
+| Check | Result |
+|---|---|
+| TypeScript | Passed (`npm run typecheck`) |
+| ESLint | Passed with 0 errors; 4 existing `@next/next/no-img-element` warnings remain in auth, dashboard, and shared-progress components |
+| Full Vitest suite | Passed: 30 tests across 8 files |
+| Production build | Passed (`npm run build`); route output includes root, auth, public-share, and admin loading boundaries |
+
+## Browser checks
+
+Local routes were inspected in the integrated browser:
+
+- `/`, `/auth`, and `/qa-dashboard` were checked at widths 320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920, and 2560 px. `documentElement.scrollWidth` equaled `clientWidth` at every sampled width; no horizontal overflow was observed.
+- With reduced motion emulated, a `.lq-skeleton` element had computed `animation-name: none` and `animation-duration: 0s`.
+- With normal motion emulated, delayed feedback was initially hidden, reported a `0.2s` animation delay, and was visible after 240 ms.
+- `/share/qa-fixture` showed the expected invalid-link not-found content. The route returned HTTP 200 while rendering that application-level not-found state.
+
+These checks do not substitute for testing the route skeletons under a deliberately slow server response, assistive-technology testing, real account submissions, or a valid live-share session.
+
+## Not tested
+
+- Visual timing and layout of route skeletons under throttled network/server responses.
+- Keyboard and screen-reader testing with assistive technology.
+- Real authenticated form submissions, upload retries, or dashboard mutations against Supabase.
+- Authorized admin pages, admin action outcomes, or table filtering under live data.
+- Successful public-share rendering or cross-user live synchronization with a valid token.
+- Production deployment or remote migration state.

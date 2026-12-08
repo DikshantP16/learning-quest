@@ -32,14 +32,12 @@ export default async function HomePage({ searchParams }: {
     { data: profileRow, error: profileError },
     { data: trackPayload, error: tracksError },
     { data: shareRows, error: sharesError },
-    { error: statsError },
   ] = await Promise.all([
     supabase.from("profiles").select("id,username,display_name,email,avatar_path,theme").eq("id", user.id).single(),
     supabase.rpc("list_user_tracks"),
     supabase.from("track_shares").select("id,track_id,token,snapshot,created_at").eq("owner_id", user.id).order("created_at", { ascending: false }),
-    supabase.rpc("get_dashboard_stats"),
   ]);
-  if (profileError || tracksError || sharesError || statsError || !profileRow || !trackPayload || !shareRows) {
+  if (profileError || tracksError || sharesError || !profileRow || !trackPayload || !shareRows) {
     return <RetryableError title="Your workspace could not load" message="Check that the Supabase migration has been applied and that your account profile exists, then try again." />;
   }
 
