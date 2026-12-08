@@ -19,6 +19,7 @@ async function AuthenticatedAdminLayout({ children }: { children: ReactNode }) {
     <AdminShell
       displayName={context.displayName}
       username={context.username}
+      userId={context.user.id}
       role={context.membership.role}
       permissions={context.membership.permissions}
     >

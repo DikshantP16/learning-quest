@@ -335,7 +335,10 @@ begin
     and (p_created_after is null or profile.created_at >= p_created_after::timestamptz)
     and (p_created_before is null or profile.created_at < (p_created_before + 1)::timestamptz);
 
-  select coalesce(jsonb_agg(to_jsonb(page_rows) order by page_rows.created_at desc), '[]'::jsonb)
+  select coalesce(
+    jsonb_agg(to_jsonb(page_rows) - 'sort_order' order by page_rows.sort_order),
+    '[]'::jsonb
+  )
   into v_items
   from (
     select profile.id, profile.username, profile.display_name as "displayName",
@@ -345,7 +348,14 @@ begin
       coalesce(track_totals.track_count, 0) as "trackCount",
       coalesce(progress_totals.done_steps, 0) as "completedSteps",
       coalesce(progress_totals.total_steps, 0) as "totalSteps",
-      activity.last_activity as "lastActivityAt"
+      activity.last_activity as "lastActivityAt",
+      row_number() over (
+        order by
+          case when v_sort = 'activity' then activity.last_activity end desc nulls last,
+          case when v_sort = 'oldest' then profile.created_at end asc,
+          case when v_sort = 'newest' then profile.created_at end desc,
+          profile.id
+      ) as sort_order
     from public.profiles profile
     left join public.admin_memberships membership on membership.user_id = profile.id
     left join lateral (
@@ -384,11 +394,7 @@ begin
       and (v_role is null or coalesce(membership.role, 'member') = v_role)
       and (p_created_after is null or profile.created_at >= p_created_after::timestamptz)
       and (p_created_before is null or profile.created_at < (p_created_before + 1)::timestamptz)
-    order by
-      case when v_sort = 'activity' then activity.last_activity end desc nulls last,
-      case when v_sort = 'oldest' then profile.created_at end asc,
-      case when v_sort = 'newest' then profile.created_at end desc,
-      profile.id
+    order by sort_order
     limit p_page_size offset (p_page - 1) * p_page_size
   ) page_rows;
 

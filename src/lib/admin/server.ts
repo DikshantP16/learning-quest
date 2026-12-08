@@ -1,9 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { hasAdminPermission, hasAdminPermissions, type AdminPermission } from "./permissions";
 import type { AdminContext, AdminMembership } from "./types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { safeRedirectTarget } from "@/lib/auth-validation";
 
 export const getAdminContext = cache(async (): Promise<AdminContext> => {
   const supabase = await createSupabaseServerClient();
@@ -13,7 +15,12 @@ export const getAdminContext = cache(async (): Promise<AdminContext> => {
     console.error("Admin authentication check failed", authError.name);
     throw new Error("We couldn't verify admin access. Refresh the page and try again.");
   }
-  if (!user) redirect("/auth?next=%2Fadmin");
+  if (!user) {
+    const requestedPath = (await headers()).get("x-admin-return-to");
+    const safePath = safeRedirectTarget(requestedPath);
+    const next = safePath === "/admin" || safePath.startsWith("/admin/") ? safePath : "/admin";
+    redirect(`/auth?next=${encodeURIComponent(next)}`);
+  }
 
   const { data: membership, error: membershipError } = await supabase
     .from("admin_memberships")

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseConfigMessage, hasAdminKey, isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { trackSchema } from "@/lib/track-schema";
+import { learningQuestSchema, trackSchema } from "@/lib/track-schema";
 import type { TrackContent } from "@/lib/types";
 import { getSignInErrorMessage, getSignUpErrorMessage } from "@/lib/auth-error-messages";
 import {
@@ -279,6 +279,37 @@ export async function saveTrackAction(input: unknown): Promise<{ ok: boolean; tr
     };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Could not save this track." };
+  }
+}
+
+export async function importLearningQuestAction(input: unknown, operationId: string): Promise<{ ok: boolean; track?: TrackContent; error?: string }> {
+  const parsed = learningQuestSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message || "The .learningquest document could not be validated." };
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(operationId)) return { ok: false, error: "The import operation is invalid. Try selecting the file again." };
+  try {
+    const { supabase } = await authenticatedClient();
+    const { data: trackId, error } = await supabase.rpc("import_learningquest_payload", {
+      p_payload: parsed.data,
+      p_operation_id: operationId,
+    });
+    if (error || !trackId) {
+      console.error("Learning Quest import failed", { code: error?.code, message: error?.message });
+      if (error?.code === "PGRST202") {
+        return {
+          ok: false,
+          error: "This file is valid, but the Supabase import migration has not been applied to this project. Ask the database administrator to deploy the pending migrations.",
+        };
+      }
+      const diagnostic = error && process.env.NODE_ENV !== "production" ? ` (${error.code}: ${error.message})` : "";
+      return { ok: false, error: `Could not import this track. No partial track was saved.${diagnostic}` };
+    }
+    const { data: payload, error: payloadError } = await supabase.rpc("get_track_payload", { p_track_id: trackId });
+    if (payloadError || !payload) return { ok: false, error: "The track imported, but could not be loaded again." };
+    revalidatePath("/");
+    return { ok: true, track: payload as TrackContent };
+  } catch (error) {
+    console.error("Learning Quest import threw", error instanceof Error ? error.name : "Unknown error");
+    return { ok: false, error: error instanceof Error ? error.message : "Could not import this track." };
   }
 }
 

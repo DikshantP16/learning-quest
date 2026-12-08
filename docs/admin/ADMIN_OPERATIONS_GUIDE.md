@@ -9,7 +9,7 @@ The admin console is not production-ready until all of these are complete:
 3. Review `supabase/migrations/20261215000000_admin_control_center.sql` against that schema. In particular, verify underlying table/column names, SQL compilation, `SECURITY DEFINER` ownership/search paths, grants, permission helpers, indexes, and RLS.
 4. Apply the migration to staging through the team's normal migration process and test the full permission matrix and audited operations.
 5. Approve a production change window, backup/recovery plan, and deployment owner. Do not apply this migration manually to production as part of this task.
-6. Provision the initial administrator only through the approved Supabase account workflow. Independently verify the Auth UUID and profile identity, review `supabase/admin/bootstrap-admin.template.sql`, and run it only via the authorized operator channel after the migration is installed.
+6. Provision the initial administrator only through the approved Supabase account workflow. Independently verify the Auth UUID, username, and email, review `supabase/admin/bootstrap-admin.template.sql`, and run it only via the authorized operator channel after the migration is installed. Set or reset the password through Supabase Auth; never send it in chat or store it in SQL.
 
 The migration has **not** been applied locally or remotely by this implementation task. No administrator membership or account UUID has been provisioned.
 
@@ -21,6 +21,8 @@ The migration has **not** been applied locally or remotely by this implementatio
 - Testers receive read-only data visibility. The default migration grant gives them `users.read`, `tracks.read`, `progress.read`, `shares.read`, and `audit.read`.
 - Administrators cannot change their own workspace role. The final administrator cannot be demoted until another administrator has been assigned.
 - Do not share admin sessions or store passwords, service-role keys, or recovery material in this repository.
+
+When an administrator opens the overview, a welcome snapshot shows account totals, recent account growth, learner activity, track/module/topic/session/share totals, recent signups, and the most active tracks. Dismissing it hides it until the administrator signs out and signs in again.
 
 ## Supported tasks
 

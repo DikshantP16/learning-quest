@@ -15,9 +15,11 @@ begin
     from auth.users auth_user
     join public.profiles profile on profile.id = auth_user.id
     where auth_user.id = target_user_id
-      and lower(profile.username) = 'pdikshant242'
+      and lower(auth_user.email) = 'pdikshant242@gmail.com'
+      and lower(profile.email) = 'pdikshant242@gmail.com'
+      and lower(profile.username) = 'dikshantadmin'
   ) then
-    raise exception 'The verified Auth user does not match the requested Learning Quest username.';
+    raise exception 'The verified Auth user does not match the requested Learning Quest username and email.';
   end if;
 
   lock table public.admin_memberships in share row exclusive mode;

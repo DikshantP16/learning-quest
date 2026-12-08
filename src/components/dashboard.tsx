@@ -7,10 +7,19 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createShareAction, deleteTrackAction, saveTrackAction,
+  importLearningQuestAction,
   setChallengeDoneAction, setTaskDoneAction,
   signOutAction, updateProfileAction, updateThemeAction, uploadAvatarAction,
 } from "@/app/actions";
-import { normalizeImportedTrack } from "@/lib/track-schema";
+import {
+  learningQuestFromTrack,
+  learningQuestTaskCount,
+  learningQuestTaskTitles,
+  normalizeImportedTrack,
+  validateLearningQuestDocument,
+  LEARNINGQUEST_LIMITS,
+  type LearningQuestDocument,
+} from "@/lib/track-schema";
 import type { Profile, TrackContent, TrackModule, TrackTask } from "@/lib/types";
 import { AvatarCropper } from "./avatar-cropper";
 import { trackModulePositions } from "@/lib/learning-progress";
@@ -22,11 +31,14 @@ type Modal =
   | { type: "track"; id?: string }
   | { type: "module"; moduleId?: string }
   | { type: "task"; moduleId: string; taskId?: string }
+  | { type: "challenge"; challengeId?: string }
   | { type: "import" }
+  | { type: "prompt" }
   | { type: "profile" }
   | { type: "delete-track"; id: string; title: string }
   | { type: "delete-module"; moduleId: string; title: string }
-  | { type: "delete-task"; moduleId: string; taskId: string; title: string };
+  | { type: "delete-task"; moduleId: string; taskId: string; title: string }
+  | { type: "delete-challenge"; challengeId: string; title: string };
 
 function progress(track: TrackContent) {
   const all = [...track.modules.flatMap((module) => module.tasks), ...track.challenges];
@@ -64,6 +76,11 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
   const [importText, setImportText] = useState("");
   const [validation, setValidation] = useState("");
   const [generatedPrompt, setGeneratedPrompt] = useState("");
+  const [editMode, setEditMode] = useState(false);
+  const [importDocument, setImportDocument] = useState<LearningQuestDocument | null>(null);
+  const [importPreview, setImportPreview] = useState(false);
+  const [selectedImportName, setSelectedImportName] = useState("");
+  const [importOperationId, setImportOperationId] = useState("");
   const [photo, setPhoto] = useState("");
   const [photoFileMeta, setPhotoFileMeta] = useState<{ name: string; size: number } | null>(null);
   const [avatarUploadFile, setAvatarUploadFile] = useState<File | null>(null);
@@ -90,6 +107,7 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
     importReadIdRef.current += 1;
     setFileReadPending(false);
     setFileReadName("");
+    setImportPreview(false);
     setError("");
     setModalState(next);
   }, []);
@@ -108,15 +126,19 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
     steps: track.modules.reduce((sum, module) => sum + module.tasks.length, 0) + track.challenges.length,
     done: [...track.modules.flatMap((module) => module.tasks), ...track.challenges].filter((task) => task.done).length,
   } : { steps: 0, done: 0 }, [track]);
+  const shareProgress = track ? progress(track) : 0;
   const modalTitle = modal?.type === "start" ? "Create a track"
     : modal?.type === "track" ? modal.id ? "Edit track" : "Create a blank track"
       : modal?.type === "module" ? modal.moduleId ? "Edit module" : "Add a module"
         : modal?.type === "task" ? modal.taskId ? "Edit step" : "Add a step"
-          : modal?.type === "import" ? "Create a track"
+          : modal?.type === "challenge" ? modal.challengeId ? "Edit challenge" : "Add a challenge"
+          : modal?.type === "import" ? "Import a track"
+            : modal?.type === "prompt" ? "Generate a track prompt"
             : modal?.type === "profile" ? "Edit your profile"
               : modal?.type === "delete-track" ? "Delete track"
                 : modal?.type === "delete-module" ? "Delete module"
-                  : modal?.type === "delete-task" ? "Delete step" : "";
+                  : modal?.type === "delete-task" ? "Delete step"
+                    : modal?.type === "delete-challenge" ? "Delete challenge" : "";
 
   useEffect(() => {
     if (modal) {
@@ -243,6 +265,14 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
     if (saved) setModal(null);
   }
 
+  async function deleteChallenge(challengeId: string) {
+    const saved = await changeTrack((current) => ({
+      ...current,
+      challenges: current.challenges.filter((challenge) => challenge.id !== challengeId),
+    }), "Challenge deleted.");
+    if (saved) setModal(null);
+  }
+
   async function toggleTask(moduleId: string, taskId: string) {
     const currentTask = track?.modules.find((module) => module.id === moduleId)?.tasks.find((task) => task.id === taskId);
     if (!currentTask || !beginTrackMutation()) return;
@@ -268,16 +298,31 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
   function validateImportText(text: string) {
     setImportText(text);
     setValidation("");
+    setImportDocument(null);
     if (!text.trim()) return;
-    if (text.length > 700_000) {
+    if (text.length > LEARNINGQUEST_LIMITS.fileBytes) {
       setValidation("This track file is too large to import. Keep it under 700 KB or split it into smaller tracks.");
       return;
     }
     try {
       const parsed = JSON.parse(text);
-      const normalized = normalizeImportedTrack(parsed);
-      const stepCount = normalized.modules.reduce((sum, module) => sum + module.tasks.length, 0) + normalized.challenges.length;
-      setValidation(`Looks good: “${normalized.title}” · ${normalized.modules.length} modules · ${stepCount} steps. Select “Create track” to continue.`);
+      let document: LearningQuestDocument;
+      if ((parsed as { format?: unknown })?.format === "learningquest") {
+        const result = validateLearningQuestDocument(parsed);
+        if (!result.ok) {
+          setValidation(result.errors.join("\n"));
+          return;
+        }
+        document = result.document!;
+      } else {
+        const normalized = normalizeImportedTrack(parsed);
+        document = learningQuestFromTrack(normalized);
+      }
+      setImportDocument(document);
+      const topicCount = document.modules.reduce((sum, module) => sum + module.topics.length, 0);
+      const taskCount = learningQuestTaskCount(document);
+      setValidation(`Looks good: “${document.metadata.title}” · ${document.modules.length} modules · ${topicCount} topics · ${taskCount} checkable steps. Review the preview before importing.`);
+      setImportPreview(true);
     } catch (reason) {
       setValidation(reason instanceof Error ? reason.message : "The JSON could not be validated.");
     }
@@ -294,11 +339,16 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
     const requestId = ++importReadIdRef.current;
     setFileReadPending(false);
     setFileReadName("");
-    if (!/\.(learningtrack|json)$/i.test(file.name)) {
-      setValidation("Choose a .learningtrack or .json file.");
+    const lowerName = file.name.toLowerCase();
+    if (!/\.learningquest$/i.test(file.name) || lowerName.includes("..") || /[<>:"|?*\u0000-\u001F]/.test(file.name)) {
+      setValidation("Choose a single, valid .learningquest file. JSON and .learningtrack files are not accepted here.");
       return;
     }
-    if (file.size > 700_000) {
+    if (file.size === 0) {
+      setValidation("The selected file is empty.");
+      return;
+    }
+    if (file.size > LEARNINGQUEST_LIMITS.fileBytes) {
       setValidation("This track file is too large to import. Keep it under 700 KB or split it into smaller tracks.");
       return;
     }
@@ -318,24 +368,65 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
   }
 
   async function addTrackFromImport() {
+    if (!importDocument || trackPending) return;
+    if (!beginTrackMutation()) return;
+    setError("");
     try {
-      const parsed = JSON.parse(importText);
-      const normalized = normalizeImportedTrack(parsed);
-      const saved = await save(normalized);
-      if (saved) { setModal(null); setImportText(""); setValidation(""); notice(`Created “${saved.title}”.`); }
+      const operationId = importOperationId || crypto.randomUUID();
+      setImportOperationId(operationId);
+      const result = await importLearningQuestAction(importDocument, operationId);
+      if (!isMountedRef.current) return;
+      if (!result.ok || !result.track) {
+        setError(result.error || "Could not import this track.");
+        return;
+      }
+      setTracks((current) => [result.track!, ...current]);
+      setSelectedId(result.track.id);
+      setModal(null);
+      setImportText("");
+      setImportDocument(null);
+      setValidation("");
+      setSelectedImportName("");
+      setImportOperationId("");
+      notice(`Imported “${result.track.title}” and saved it to your tracks.`);
     } catch (reason) {
       setValidation(reason instanceof Error ? reason.message : "The JSON could not be validated.");
+    } finally {
+      endTrackMutation();
     }
   }
 
   function createPrompt(formData: FormData) {
     const request = String(formData.get("request") || "").trim();
     if (!request) { setValidation("Describe your learning goal first."); return; }
-    const name = String(formData.get("learnerName") || profile.displayName).trim() || "Learner";
-    const level = String(formData.get("level") || "Beginner");
-    const goal = String(formData.get("goal") || "Learn a skill deeply");
+    if (request.length > 2000) { setValidation("Keep the learning goal to 2000 characters or fewer."); return; }
+    const level = String(formData.get("level") || "beginner").toLowerCase();
+    const outcome = String(formData.get("outcome") || "").trim();
+    const rewards = String(formData.get("rewards") || "").trim();
     const fileName = request.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "learning-track";
-    setGeneratedPrompt(`Create a practical Learning Quest track as a downloadable UTF-8 file named "${fileName}.learningtrack". Its contents must be one valid JSON object matching the structure below. If you cannot create a downloadable file, return the raw JSON only so I can save it with the .learningtrack extension.\n\nLearner: ${name}\nGoal: ${request}\nCurrent level: ${level}\nPrimary outcome: ${goal}\n\nUse this format: {"format":"learning-quest-content","schemaVersion":1,"track":{"ownerName":"${name}","name":"Track name","subtitle":"Short outcome","description":"Brief description"},"modules":[{"title":"Module name","topics":[{"title":"Topic","subtopics":["Subtopic"]}],"questions":["Review question"],"tasks":["Observable step"]}],"coding":["Coding exercise"],"machine":["Hands-on challenge"],"rewards":[]}. Include 3–8 modules with achievable steps. Topics may be strings or objects with a title and optional subtopics; tasks, coding, and machine entries must be strings. Put programming exercises in "coding" and hands-on build challenges in "machine". Include rewards when useful. Do not add markdown fences or text outside the JSON.`);
+    setGeneratedPrompt(`Create a complete Learning Quest learning track and return it as ONE downloadable UTF-8 .learningquest file named "${fileName}.learningquest". The contents must be valid JSON matching this exact contract:
+{"format":"learningquest","schemaVersion":"1.0.0","metadata":{"title":"Track title","description":"Optional description","learningGoal":"Learner's goal","currentLevel":"${level}","targetOutcome":"${outcome || "State the target outcome"}","createdAt":"2026-01-01T00:00:00.000Z"},"preferences":{"rewards":[{"title":"Reward title","description":"Optional reward description"}]},"modules":[{"id":"stable-module-id","title":"Module title","description":"Optional module description","order":1,"tasks":[{"title":"Checkable action step"}],"topics":[{"id":"stable-topic-id","title":"Topic title","description":"Optional topic description","order":1,"estimatedMinutes":60,"resources":[{"title":"Resource title","url":"https://example.com"}],"exercises":[{"title":"Practice activity","description":"Optional exercise description"}],"completionCriteria":["Criterion"],"notes":"Optional notes"}]}]}
+
+Learner goal: ${request}
+Current skill level: ${level}
+Target outcome: ${outcome || "Not specified"}
+Personal rewards:
+${rewards || "None provided"}
+
+Requirements:
+- Use 1 to 49 modules and 1 to 25 topics per module.
+- Include 2 to 4 actionable, independently checkable tasks in every module. Keep the entire track to 300 tasks or fewer and each module to 100 tasks or fewer.
+- Tasks are dashboard checklist steps: make each title concrete, start with a verb, and cover the module topics. Do not put progress or completion state in the file; all imported tasks start incomplete.
+- Every module and topic title must be non-empty.
+- Use stable, unique IDs across the document.
+- Use sequential module and topic "order" values starting at 1.
+- metadata.title must be 1 to 80 characters; metadata.description max 180 characters.
+- Use ISO-8601 timestamps.
+- Keep topic exercises as learning content; use module.tasks for the dashboard's completion checklist.
+- Resources must use valid HTTP or HTTPS URLs.
+- Optional fields may be omitted, but never use null for omitted fields.
+- Do not include passwords, tokens, private data, markdown fences, or explanatory text outside the JSON file.
+- The downloadable file must use the .learningquest extension and contain only one JSON object.`);
   }
 
   async function createShare() {
@@ -361,13 +452,13 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
 
   function exportTrack() {
     if (!track) return;
-    downloadJson(`${track.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "track"}.json`, {
-      format: "trackwell-progress", schemaVersion: 1, title: track.title, subtitle: track.subtitle,
-      description: track.description, modules: track.modules.map(({ title, topics, questions, tasks }) => ({
-        title, topics, questions, tasks: tasks.map(({ title: taskTitle, done }) => ({ title: taskTitle, done })),
-      })), challenges: track.challenges.map(({ title, done, type }) => ({ title, done, type: type || "Challenge" })),
-      rewards: track.rewards,
-    });
+    try {
+      const document = learningQuestFromTrack(track);
+      const safeName = track.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "track";
+      downloadJson(`${safeName}.learningquest`, document);
+    } catch (reason) {
+      setError(reason instanceof Error ? `Could not export this track: ${reason.message}` : "Could not export this track.");
+    }
   }
 
   async function saveProfile(formData: FormData) {
@@ -506,13 +597,19 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
         <p className="operation-feedback" role="status" aria-busy={trackPending || undefined}>{trackPending && <><span className="sr-only">Saving track changes…</span><DelayedFeedback aria-hidden="true"><LoadingSpinner />Saving track changes…</DelayedFeedback></>}</p>
 
         {tab === "sharing" ? <section className="share-layout">
-          <div className="panel"><div className="eyebrow">PUBLIC SNAPSHOT</div><h2>Share your progress</h2><p className="panel-copy">Create a read-only link anyone can open—no account or sign-in needed. The link captures this track’s current progress.</p>
-            {track ? <div className="share-preview"><div className="share-tag">Learning Quest progress</div><h3>{track.title}</h3><p>{track.description || "A personal roadmap in progress."}</p><div className="progress-track"><div className="progress-fill" style={{ width: `${progress(track)}%` }} /></div><div className="share-preview-foot"><span>{totals.done} of {totals.steps} steps complete · {track.modules.length} modules</span><strong>{progress(track)}%</strong></div></div> : <div className="empty-state">Create a track before sharing progress.</div>}
+          <div className="panel"><div className="eyebrow">LIVE PROGRESS</div><h2>Share your progress</h2><p className="panel-copy">Create a read-only link anyone can open—no account or sign-in needed. It shows saved progress and updates live while open.</p>
+            {track ? <div className="share-preview"><div className="share-tag">Learning Quest progress</div><h3>{track.title}</h3><p>{track.description || "A personal roadmap in progress."}</p><div className="progress-track"><div className="progress-fill" style={{ width: `${progress(track)}%` }} /></div><div className="share-preview-foot"><span>{totals.done} of {totals.steps} {track.challenges.length ? "activities" : "steps"} complete · {track.modules.length} modules</span><strong>{progress(track)}%</strong></div></div> : <div className="empty-state">Create a track before sharing progress.</div>}
             {track && <button className="btn btn-primary share-create" onClick={createShare} disabled={sharePending || trackPending} aria-busy={sharePending || undefined} aria-label={sharePending ? "Creating share link…" : undefined}><PendingLabel pending={sharePending} label="Creating link…"><Share2 />Create a read-only link</PendingLabel></button>}
           </div>
-          <div className="panel"><div className="eyebrow">YOUR LINKS</div><h2>Shared snapshots</h2><p className="panel-copy">Each link is a snapshot from the moment you created it.</p><div className="share-list">{(track?.shares || []).map((share) => <div className="share-record" key={share.id}><div className="share-record-icon"><Share2 /></div><div className="share-record-copy"><strong>{share.title}</strong><span>{new Date(share.createdAt).toLocaleDateString()} · {share.percent}% complete</span><a href={share.url} target="_blank" rel="noreferrer">Open public snapshot</a></div><span className="readonly-label">Read only</span><button className="icon-button" title="Copy link" aria-label="Copy link" onClick={() => navigator.clipboard.writeText(share.url).then(() => notice("Link copied."), () => setError("Could not copy automatically. Select and copy the link."))}><Copy /></button></div>)}</div></div>
+          <div className="panel share-links-panel">
+            <div className="share-links-heading"><div><div className="eyebrow">YOUR LINKS</div><h2>Shared links</h2></div><span className="share-link-count">{track?.shares.length ?? 0} links</span></div>
+            <p className="panel-copy">Each link shows the latest saved progress and updates live while open.</p>
+            {(track?.shares || []).length
+              ? <div className="share-list">{(track?.shares || []).map((share) => <div className="share-record" key={share.id}><div className="share-record-icon"><Share2 /></div><div className="share-record-copy"><strong>{share.title}</strong><span>{new Date(share.createdAt).toLocaleDateString()} · {shareProgress}% complete</span><a href={share.url} target="_blank" rel="noreferrer">Open public progress</a></div><span className="readonly-label">Read only</span><button className="icon-button" title="Copy link" aria-label="Copy link" onClick={() => navigator.clipboard.writeText(share.url).then(() => notice("Link copied."), () => setError("Could not copy automatically. Select and copy the link."))}><Copy /></button></div>)}</div>
+              : <div className="share-links-empty"><Share2 aria-hidden="true" /><strong>No shared links yet</strong><span>Create a read-only link to share your live progress.</span></div>}
+          </div>
         </section> : track ? <>
-          <div className="section-heading track-heading"><div className="eyebrow">ACTIVE TRACK</div><div className="track-heading-actions"><label className="sr-only" htmlFor="track-picker">Choose a track</label><select className="track-picker" id="track-picker" value={track.id} onChange={(event) => setSelectedId(event.target.value)} disabled={trackPending}>{tracks.map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}</select><button className="btn" onClick={() => setModal({ type: "track", id: track.id })} disabled={trackPending}>Edit track</button><button className="icon-button task-remove" onClick={() => setModal({ type: "delete-track", id: track.id, title: track.title })} aria-label="Delete active track" disabled={trackPending}><Trash2 /></button></div></div>
+          <div className="section-heading track-heading"><div className="eyebrow">ACTIVE TRACK</div><div className="track-heading-actions"><label className="sr-only" htmlFor="track-picker">Choose a track</label><select className="track-picker" id="track-picker" value={track.id} onChange={(event) => setSelectedId(event.target.value)} disabled={trackPending}>{tracks.map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}</select><button className="btn" onClick={() => setEditMode((current) => !current)} aria-pressed={editMode}>{editMode ? "Exit Edit Mode" : "Edit Mode"}</button>{editMode && <><button className="btn" onClick={() => setModal({ type: "track", id: track.id })} disabled={trackPending}>Edit track</button><button className="icon-button task-remove" onClick={() => setModal({ type: "delete-track", id: track.id, title: track.title })} aria-label="Delete active track" disabled={trackPending}><Trash2 /></button></>}</div></div>
           <section className="continue-learning" aria-label="Continue learning">
             <div className="continue-learning-copy">
               <div className="continue-learning-kicker">CONTINUE LEARNING</div>
@@ -526,18 +623,22 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
             <button className="btn btn-primary continue-learning-button" type="button" onClick={() => document.querySelector(".module-list")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Continue learning →</button>
           </section>
           <section className="hero"><div className="hero-copy"><div className="hero-kicker">A steady step forward</div><h2>{track.title}</h2><p>{track.description || "A clear path from where you are to where you want to be."}</p></div><div className="hero-progress"><div className="hero-progress-label"><span>Overall progress</span><strong>{progress(track)}%</strong></div><div className="progress-track"><div className="progress-fill" style={{ width: `${progress(track)}%` }} /></div></div></section>
-          <section className="metrics"><div className="metric"><div className="metric-icon"><Layers3 /></div><div><div className="metric-value">{track.modules.length}</div><div className="metric-label">Modules</div></div></div><div className="metric"><div className="metric-icon mint"><Check /></div><div><div className="metric-value">{totals.done}<span> / {totals.steps}</span></div><div className="metric-label">Steps completed</div></div></div><div className="metric"><div className="metric-icon orange"><BookOpen /></div><div><div className="metric-value">{progress(track) === 100 && totals.steps ? "Complete" : "In motion"}</div><div className="metric-label">Track status</div></div></div></section>
+          <section className="metrics"><div className="metric"><div className="metric-icon"><Layers3 /></div><div><div className="metric-value">{track.modules.length}</div><div className="metric-label">Modules</div></div></div><div className="metric"><div className="metric-icon mint"><Check /></div><div><div className="metric-value">{totals.done}<span> / {totals.steps}</span></div><div className="metric-label">{track.challenges.length ? "Activities complete" : "Steps completed"}</div></div></div><div className="metric"><div className="metric-icon orange"><BookOpen /></div><div><div className="metric-value">{progress(track) === 100 && totals.steps ? "Complete" : "In motion"}</div><div className="metric-label">Track status</div></div></div></section>
           <div className="section-heading"><div><h2>Your modules</h2><div className="section-note">Small steps add up. Keep going.</div></div><button className="btn" onClick={() => setTab("sharing")}><Share2 />Share progress</button></div>
-          <div className="module-list" aria-busy={trackPending || undefined}>{track.modules.length ? track.modules.map((module, index) => <ModuleCard key={module.id} module={module} index={index} busy={trackPending} onToggle={(taskId) => toggleTask(module.id, taskId)} onAdd={() => setModal({ type: "task", moduleId: module.id })} onEdit={() => setModal({ type: "module", moduleId: module.id })} onDelete={() => setModal({ type: "delete-module", moduleId: module.id, title: module.title })} onEditTask={(taskId) => setModal({ type: "task", moduleId: module.id, taskId })} onDeleteTask={(taskId) => { const task = module.tasks.find((item) => item.id === taskId); if (task) setModal({ type: "delete-task", moduleId: module.id, taskId, title: task.title }); }} />) : <div className="empty-state panel"><div className="empty-mark"><BookOpen /></div><strong>No modules yet</strong>Add your first module, then break it into clear, doable steps.</div>}</div>
-          <button className="add-module" onClick={() => setModal({ type: "module" })} disabled={trackPending}><Plus />Add a module</button>
-          {track.challenges.length > 0 && <div className="challenge-group">
-            <div className="section-heading"><h2>Challenges</h2><span className="section-note">Applied practice</span></div>
-            <div className="module-card task-list" aria-busy={trackPending || undefined}>{track.challenges.map((challenge) => <div className="task-row" key={challenge.id}>
-              <button className={`check ${challenge.done ? "checked" : ""}`} disabled={trackPending} aria-label={challenge.done ? "Mark challenge incomplete" : "Mark challenge complete"} onClick={() => toggleChallenge(challenge.id, challenge.done)}>{challenge.done && <Check />}</button>
-              <span className={`task-title ${challenge.done ? "done" : ""}`}>{challenge.title}</span>
-              <span className="challenge-type">{challenge.type || "Challenge"}</span>
-            </div>)}</div>
-          </div>}
+          <div className="module-list" aria-busy={trackPending || undefined}>{track.modules.length ? track.modules.map((module, index) => <ModuleCard key={module.id} module={module} index={index} busy={trackPending} editMode={editMode} onToggle={(taskId) => toggleTask(module.id, taskId)} onAdd={() => setModal({ type: "task", moduleId: module.id })} onEdit={() => setModal({ type: "module", moduleId: module.id })} onDelete={() => setModal({ type: "delete-module", moduleId: module.id, title: module.title })} onEditTask={(taskId) => setModal({ type: "task", moduleId: module.id, taskId })} onDeleteTask={(taskId) => { const task = module.tasks.find((item) => item.id === taskId); if (task) setModal({ type: "delete-task", moduleId: module.id, taskId, title: task.title }); }} />) : <div className="empty-state panel"><div className="empty-mark"><BookOpen /></div><strong>No modules yet</strong>{editMode ? "Add your first module, then break it into clear, doable steps." : "Choose Edit Mode when you are ready to build this track."}</div>}</div>
+          {editMode && <button className="add-module" onClick={() => setModal({ type: "module" })} disabled={trackPending}><Plus />Add a module</button>}
+          <div className="challenge-group">
+            <div className="section-heading"><div><h2>Challenges</h2><span className="section-note">Applied practice</span></div>{editMode && <button className="btn" onClick={() => setModal({ type: "challenge" })} disabled={trackPending}><Plus />Add challenge</button>}</div>
+            {track.challenges.length > 0
+              ? <div className="module-card task-list" aria-busy={trackPending || undefined}>{track.challenges.map((challenge) => <div className="task-row" key={challenge.id}>
+                <button className={`check ${challenge.done ? "checked" : ""}`} disabled={trackPending} aria-label={challenge.done ? "Mark challenge incomplete" : "Mark challenge complete"} onClick={() => toggleChallenge(challenge.id, challenge.done)}>{challenge.done && <Check />}</button>
+                <span className={`task-title ${challenge.done ? "done" : ""}`}>{challenge.title}</span>
+                <span className="challenge-type">{challenge.type || "Challenge"}</span>
+                {editMode ? <button className="icon-button edit-control" onClick={() => setModal({ type: "challenge", challengeId: challenge.id })} aria-label="Edit challenge" disabled={trackPending}>✎</button> : null}
+                {editMode ? <button className="icon-button task-remove" onClick={() => setModal({ type: "delete-challenge", challengeId: challenge.id, title: challenge.title })} aria-label="Delete challenge" disabled={trackPending}><Trash2 /></button> : null}
+              </div>)}</div>
+              : <div className="empty-state panel"><strong>No challenges yet</strong>Add a coding exercise or hands-on challenge to this track.</div>}
+          </div>
         </> : <div className="empty-state panel"><div className="empty-mark"><Layers3 /></div><strong>Your first track starts here</strong>Create a roadmap for a course, project, or personal goal.<div style={{ marginTop: 17 }}><button className="btn btn-primary" onClick={() => setModal({ type: "start" })}><Plus />Create a track</button></div></div>}
       </section>
     </div>
@@ -546,25 +647,37 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
       <section ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex={-1}>
         <div className="modal-heading"><h2 className="modal-title" id="modal-title">{modalTitle}</h2><button className="icon-button" type="button" onClick={() => setModal(null)} aria-label="Close dialog"><X /></button></div>
         {error && <div className="form-error global-error" role="alert">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X /></button></div>}
-        {modal.type === "start" && <div className="track-start-options"><button className="track-start-option" onClick={() => { setGeneratedPrompt(""); setImportText(""); setModal({ type: "import" }); }}><span className="track-start-icon">✧</span><strong>Create with AI</strong><small>Describe your goal, copy a tailored prompt, then validate the JSON response.</small></button><button className="track-start-option" onClick={() => { setImportText(""); setValidation(""); setModal({ type: "import" }); }}><span className="track-start-icon"><Upload /></span><strong>Import a JSON file</strong><small>Validate a Learning Quest export or a learning-track JSON file.</small></button><button className="track-start-option" onClick={() => setModal({ type: "track" })}><span className="track-start-icon"><Plus /></span><strong>Start blank</strong><small>Create an empty track and build it yourself.</small></button></div>}
+        {modal.type === "start" && <div className="track-start-options"><button className="track-start-option" onClick={() => { setGeneratedPrompt(""); setValidation(""); setModal({ type: "prompt" }); }}><span className="track-start-icon">✧</span><strong>Generate a track prompt</strong><small>Build a detailed prompt for ChatGPT, Claude, Gemini or another LLM.</small></button><button className="track-start-option" onClick={() => { setImportText(""); setImportDocument(null); setValidation(""); setSelectedImportName(""); setModal({ type: "import" }); }}><span className="track-start-icon"><Upload /></span><strong>Import a .learningquest track</strong><small>Validate and preview a file before saving it to your account.</small></button><button className="track-start-option" onClick={() => setModal({ type: "track" })}><span className="track-start-icon"><Plus /></span><strong>Start blank</strong><small>Create an empty track and build it yourself.</small></button></div>}
         {modal.type === "track" && <TrackForm track={modal.id ? track : undefined} busy={trackPending} onSave={async (title, description, subtitle) => {
           if (modal.id && track) {
             const saved = await changeTrack((current) => ({ ...current, title, description, subtitle }));
             if (saved) setModal(null);
           } else await createTrack(title, description, subtitle);
         }} />}
-        {modal.type === "module" && <TextForm initial={modal.moduleId ? track?.modules.find((item) => item.id === modal.moduleId)?.title : ""} label="Module name" busy={trackPending} onSave={async (value) => {
+        {modal.type === "module" && <ModuleForm module={modal.moduleId ? track?.modules.find((item) => item.id === modal.moduleId) : undefined} busy={trackPending} onSave={async (title, topics, questions) => {
           if (!track) return;
+          if (modal.moduleId && !track.modules.some((item) => item.id === modal.moduleId)) return;
           const saved = modal.moduleId
-            ? await changeTrack((current) => ({ ...current, modules: current.modules.map((item) => item.id === modal.moduleId ? { ...item, title: value } : item) }))
-            : await changeTrack((current) => ({ ...current, modules: [...current.modules, { id: crypto.randomUUID(), title: value, topics: [], questions: [], tasks: [] }] }));
+            ? await changeTrack((current) => ({ ...current, modules: current.modules.map((item) => item.id === modal.moduleId ? { ...item, title, topics, questions } : item) }))
+            : await changeTrack((current) => ({ ...current, modules: [...current.modules, { id: crypto.randomUUID(), title, topics, questions, tasks: [] }] }));
           if (saved) setModal(null);
         }} />}
-        {modal.type === "task" && <TextForm initial={modal.taskId ? track?.modules.find((item) => item.id === modal.moduleId)?.tasks.find((task) => task.id === modal.taskId)?.title : ""} label="Step name" busy={trackPending} onSave={async (value) => {
+        {modal.type === "task" && <TextForm initial={modal.taskId ? track?.modules.find((item) => item.id === modal.moduleId)?.tasks.find((task) => task.id === modal.taskId)?.title : ""} label="Step name" maxLength={300} busy={trackPending} onSave={async (value) => {
           if (!track) return;
           const saved = await changeTrack((current) => ({ ...current, modules: current.modules.map((module) => module.id === modal.moduleId ? {
             ...module, tasks: modal.taskId ? module.tasks.map((task) => task.id === modal.taskId ? { ...task, title: value } : task) : [...module.tasks, { id: crypto.randomUUID(), title: value, done: false }],
           } : module) }));
+          if (saved) setModal(null);
+        }} />}
+        {modal.type === "challenge" && <ChallengeForm challenge={modal.challengeId ? track?.challenges.find((item) => item.id === modal.challengeId) : undefined} busy={trackPending} onSave={async (title, type) => {
+          if (!track) return;
+          if (modal.challengeId && !track.challenges.some((item) => item.id === modal.challengeId)) return;
+          const saved = await changeTrack((current) => ({
+            ...current,
+            challenges: modal.challengeId
+              ? current.challenges.map((item) => item.id === modal.challengeId ? { ...item, title, type } : item)
+              : [...current.challenges, { id: crypto.randomUUID(), title, type, done: false }],
+          }), modal.challengeId ? "Challenge updated." : "Challenge added.");
           if (saved) setModal(null);
         }} />}
         {modal.type === "profile" && <div className="profile-modal" aria-busy={profilePending || undefined}>
@@ -579,12 +692,29 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
         {modal.type === "delete-track" && <DeleteConfirmation itemType="track" title={modal.title} busy={trackPending} onCancel={() => setModal(null)} onConfirm={() => void deleteTrack(modal.id)} />}
         {modal.type === "delete-module" && <DeleteConfirmation itemType="module" title={modal.title} busy={trackPending} onCancel={() => setModal(null)} onConfirm={() => void deleteModule(modal.moduleId)} />}
         {modal.type === "delete-task" && <DeleteConfirmation itemType="step" title={modal.title} busy={trackPending} onCancel={() => setModal(null)} onConfirm={() => void deleteTask(modal.moduleId, modal.taskId)} />}
+        {modal.type === "delete-challenge" && <DeleteConfirmation itemType="challenge" title={modal.title} busy={trackPending} onCancel={() => setModal(null)} onConfirm={() => void deleteChallenge(modal.challengeId)} />}
+        {modal.type === "prompt" && <div className="import-modal-content">
+          <form action={createPrompt} className="import-fields">
+            <div className="field"><label htmlFor="learner-request">What do you want to learn?</label><textarea id="learner-request" name="request" maxLength={2000} required placeholder="I want to become a Python backend developer and prepare for backend developer interviews." /></div>
+            <div className="import-field-grid"><div className="field"><label htmlFor="learner-level">Current skill level</label><select id="learner-level" name="level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option><option value="expert">Expert</option></select></div><div className="field"><label htmlFor="learner-outcome">Target outcome</label><input id="learner-outcome" name="outcome" maxLength={2000} placeholder="Get a backend developer job" /></div></div>
+            <div className="field"><label htmlFor="learner-rewards">Personal rewards (optional)</label><textarea id="learner-rewards" name="rewards" maxLength={2000} placeholder={"Chinese food after a module\nA movie after a major milestone"} /></div>
+            <button className="btn btn-primary">Generate prompt</button>
+          </form>
+          {generatedPrompt && <div className="field generated-prompt-field"><label htmlFor="generated-prompt">Ready-to-copy prompt</label><textarea id="generated-prompt" readOnly value={generatedPrompt} /><button className="btn" type="button" onClick={() => navigator.clipboard.writeText(generatedPrompt).then(() => notice("Prompt copied."), () => setError("Could not copy automatically."))}><Copy />Copy prompt</button></div>}
+          <div className="modal-actions"><button className="btn" onClick={() => setModal(null)}>Close</button></div>
+        </div>}
         {modal.type === "import" && <div className="import-modal-content">
-          <form action={createPrompt} className="import-fields"><div className="field"><label htmlFor="learner-request">What do you want to learn or achieve?</label><textarea id="learner-request" name="request" placeholder="e.g. Python basics for backend job interviews" /></div><div className="import-field-grid"><div className="field"><label htmlFor="learner-level">Current level</label><select id="learner-level" name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div><div className="field"><label htmlFor="learner-goal">Main goal</label><select id="learner-goal" name="goal"><option>Learn a skill deeply</option><option>Job interview preparation</option><option>Build real-world projects</option><option>Certification preparation</option><option>Academic study</option></select></div></div><div className="field"><label htmlFor="learner-name">Display name</label><input id="learner-name" name="learnerName" defaultValue={profile.displayName} maxLength={80} /></div><button className="btn btn-primary">Generate AI prompt</button></form>
-          {generatedPrompt && <div className="field generated-prompt-field"><label htmlFor="generated-prompt">Ready-to-share prompt</label><textarea id="generated-prompt" readOnly value={generatedPrompt} /><button className="btn" type="button" onClick={() => navigator.clipboard.writeText(generatedPrompt).then(() => notice("Prompt copied."), () => setError("Could not copy automatically."))}><Copy />Copy prompt</button></div>}
-          <div className="field import-json-field"><label htmlFor="import-json">Upload or paste an AI .learningtrack or JSON file</label><input id="import-json-file" className="sr-only import-file-input" type="file" accept=".learningtrack,.json,application/json" disabled={fileReadPending} onChange={(event) => { const input = event.currentTarget; const file = input.files?.[0]; input.value = ""; if (file) void readImportFile(file); }} /><label htmlFor="import-json-file" className={`btn import-file-label${fileReadPending ? " disabled" : ""}`} aria-disabled={fileReadPending}><Upload />Choose .learningtrack or JSON</label>{fileReadPending && <p className="modal-pending" role="status"><span className="sr-only">Reading {fileReadName}…</span><DelayedFeedback aria-hidden="true"><LoadingSpinner />Reading {fileReadName}…</DelayedFeedback></p>}<textarea id="import-json" value={importText} onChange={(event) => validateImport(event.target.value)} placeholder="Paste the raw JSON contents of your track file" /></div>
+          <div className="field import-json-field">
+            <label htmlFor="import-json-file">Standard file upload</label>
+            <input id="import-json-file" className="sr-only import-file-input" type="file" accept=".learningquest" disabled={fileReadPending} onChange={(event) => { const input = event.currentTarget; const file = input.files?.[0]; input.value = ""; if (file) { setSelectedImportName(file.name); void readImportFile(file); } }} />
+            <label htmlFor="import-json-file" className={`btn import-file-label${fileReadPending ? " disabled" : ""}`} aria-disabled={fileReadPending}><Upload />Choose .learningquest file</label>
+            {selectedImportName && <p className="avatar-file-meta">{selectedImportName}</p>}
+            {fileReadPending && <p className="modal-pending" role="status"><DelayedFeedback aria-hidden="true"><LoadingSpinner />Reading {fileReadName}…</DelayedFeedback></p>}
+            <details className="advanced-import"><summary>Advanced import: paste JSON</summary><textarea id="import-json" value={importText} onChange={(event) => validateImport(event.target.value)} maxLength={LEARNINGQUEST_LIMITS.fileBytes} placeholder="Paste the raw JSON contents of a .learningquest file" /></details>
+          </div>
           {validation && <p className={`validation ${validation.startsWith("Looks good") ? "ok" : "bad"}`} role="status">{validation}</p>}
-          <div className="modal-actions"><button className="btn" onClick={() => setModal(null)}>Cancel</button><button className="btn btn-primary" disabled={trackPending || fileReadPending || !validation.startsWith("Looks good")} aria-busy={trackPending || undefined} aria-label={trackPending ? "Saving track…" : undefined} onClick={addTrackFromImport}><PendingLabel pending={trackPending} label="Saving track…">Check & create track</PendingLabel></button></div>
+          {importPreview && importDocument && <div className="import-preview"><div className="eyebrow">IMPORT PREVIEW</div><h3>{importDocument.metadata.title}</h3><p>{importDocument.metadata.description || "No description"}</p><div className="import-preview-grid"><span><strong>{importDocument.modules.length}</strong> modules</span><span><strong>{importDocument.modules.reduce((sum, module) => sum + module.topics.length, 0)}</strong> topics</span><span><strong>{learningQuestTaskCount(importDocument)}</strong> checkable steps</span><span><strong>{importDocument.preferences?.rewards.length || 0}</strong> rewards</span></div><details><summary>Review modules, steps, and topics</summary>{importDocument.modules.map((module) => <div className="import-preview-module" key={module.id || module.title}><strong>{module.title} · {learningQuestTaskTitles(module).length} steps</strong><ul>{module.topics.map((topic) => <li key={topic.id || topic.title}>{topic.title}</li>)}</ul><ol>{learningQuestTaskTitles(module).map((title, index) => <li key={`${title}-${index}`}>{title}</li>)}</ol></div>)}</details></div>}
+          <div className="modal-actions"><button className="btn" onClick={() => setModal(null)}>Back / Cancel</button><button className="btn btn-primary" disabled={trackPending || fileReadPending || !importDocument} aria-busy={trackPending || undefined} onClick={addTrackFromImport}><PendingLabel pending={trackPending} label="Importing track…">Import Track</PendingLabel></button></div>
         </div>}
       </section>
     </div>}
@@ -592,15 +722,15 @@ export function Dashboard({ profile: initialProfile, initialTracks }: Props) {
   </div>;
 }
 
-function ModuleCard({ module, index, busy, onToggle, onAdd, onEdit, onDelete, onEditTask, onDeleteTask }: {
-  module: TrackModule; index: number; busy: boolean; onToggle: (id: string) => void; onAdd: () => void;
+function ModuleCard({ module, index, busy, editMode, onToggle, onAdd, onEdit, onDelete, onEditTask, onDeleteTask }: {
+  module: TrackModule; index: number; busy: boolean; editMode: boolean; onToggle: (id: string) => void; onAdd: () => void;
   onEdit: () => void; onDelete: () => void; onEditTask: (id: string) => void; onDeleteTask: (id: string) => void;
 }) {
   const done = module.tasks.filter((task) => task.done).length;
   const pct = module.tasks.length ? Math.round(done / module.tasks.length * 100) : 0;
-  return <article className="module-card"><div className="module-header"><div className="module-number">{String(index + 1).padStart(2, "0")}</div><div className="module-info"><div className="module-title">{module.title}</div><div className="module-subtitle">{done} of {module.tasks.length} steps complete</div></div><div className="module-percent">{pct}%</div><button className="icon-button" onClick={onEdit} aria-label="Edit module" disabled={busy}>✎</button><button className="icon-button task-remove" onClick={onDelete} aria-label="Delete module" disabled={busy}><Trash2 /></button></div><div className="module-track"><div className="progress-fill" style={{ width: `${pct}%` }} /></div>
+  return <article className="module-card"><div className="module-header"><div className="module-number">{String(index + 1).padStart(2, "0")}</div><div className="module-info"><div className="module-title">{module.title}</div><div className="module-subtitle">{done} of {module.tasks.length} steps complete</div></div><div className="module-percent">{pct}%</div>{editMode ? <button className="icon-button" onClick={onEdit} aria-label="Edit module" disabled={busy}>✎</button> : null}{editMode ? <button className="icon-button task-remove" onClick={onDelete} aria-label="Delete module" disabled={busy}><Trash2 /></button> : null}</div><div className="module-track"><div className="progress-fill" style={{ width: `${pct}%` }} /></div>
     {(module.topics.length > 0 || module.questions.length > 0) && <details className="module-content"><summary>Learning topics{module.questions.length ? ` · ${module.questions.length} review prompts` : ""}</summary>{module.topics.length > 0 && <ul>{module.topics.map((topic) => <li key={topic}>{topic}</li>)}</ul>}{module.questions.length > 0 && <ol>{module.questions.map((question) => <li key={question}>{question}</li>)}</ol>}</details>}
-    <div className="task-list">{module.tasks.map((task: TrackTask) => <div className="task-row" key={task.id}><button className={`check ${task.done ? "checked" : ""}`} onClick={() => onToggle(task.id)} disabled={busy} aria-label={task.done ? "Mark incomplete" : "Mark complete"}>{task.done && <Check />}</button><span className={`task-title ${task.done ? "done" : ""}`}>{task.title}</span><button className="icon-button edit-control" onClick={() => onEditTask(task.id)} aria-label="Edit step" disabled={busy}>✎</button><button className="icon-button task-remove" onClick={() => onDeleteTask(task.id)} aria-label="Delete step" disabled={busy}><Trash2 /></button></div>)}</div><button className="add-task" onClick={onAdd} disabled={busy}><Plus />Add a step</button>
+    <div className="task-list">{module.tasks.map((task: TrackTask) => <div className="task-row" key={task.id}><button className={`check ${task.done ? "checked" : ""}`} onClick={() => onToggle(task.id)} disabled={busy} aria-label={task.done ? "Mark incomplete" : "Mark complete"}>{task.done && <Check />}</button><span className={`task-title ${task.done ? "done" : ""}`}>{task.title}</span>{editMode ? <button className="icon-button edit-control" onClick={() => onEditTask(task.id)} aria-label="Edit step" disabled={busy}>✎</button> : null}{editMode ? <button className="icon-button task-remove" onClick={() => onDeleteTask(task.id)} aria-label="Delete step" disabled={busy}><Trash2 /></button> : null}</div>)}</div>{editMode && <button className="add-task" onClick={onAdd} disabled={busy}><Plus />Add a step</button>}
   </article>;
 }
 
@@ -610,15 +740,53 @@ function TrackForm({ track, busy, onSave }: { track?: TrackContent; busy: boolea
   </form>;
 }
 
-function TextForm({ initial = "", label, busy, onSave }: { initial?: string; label: string; busy: boolean; onSave: (value: string) => void }) {
-  return <form aria-busy={busy || undefined} onSubmit={(event) => { event.preventDefault(); const value = String(new FormData(event.currentTarget).get("value") || "").trim(); if (value) onSave(value); }}><div className="field"><label htmlFor="prompt-value">{label}</label><input id="prompt-value" name="value" defaultValue={initial} maxLength={160} required autoFocus /></div><div className="modal-actions"><button className="btn btn-primary" disabled={busy} aria-busy={busy || undefined} aria-label={busy ? "Saving…" : undefined}><PendingLabel pending={busy} label="Saving…">Save</PendingLabel></button></div></form>;
+function ModuleForm({ module, busy, onSave }: {
+  module?: TrackModule;
+  busy: boolean;
+  onSave: (title: string, topics: string[], questions: string[]) => void;
+}) {
+  return <form aria-busy={busy || undefined} onSubmit={(event) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const title = String(data.get("title") || "").trim();
+    const lines = (name: string) => String(data.get(name) || "").split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+    if (title) onSave(title, lines("topics"), lines("questions"));
+  }}>
+    <div className="field"><label htmlFor="module-title">Module name</label><input id="module-title" name="title" defaultValue={module?.title || ""} maxLength={160} required autoFocus /></div>
+    <div className="field"><label htmlFor="module-topics">Learning topics (one per line)</label><textarea id="module-topics" name="topics" defaultValue={module?.topics.join("\n") || ""} maxLength={50_000} /></div>
+    <div className="field"><label htmlFor="module-questions">Review questions (one per line)</label><textarea id="module-questions" name="questions" defaultValue={module?.questions.join("\n") || ""} maxLength={100_000} /></div>
+    <div className="modal-actions"><button className="btn btn-primary" disabled={busy} aria-busy={busy || undefined} aria-label={busy ? "Saving module…" : undefined}><PendingLabel pending={busy} label="Saving module…">Save module</PendingLabel></button></div>
+  </form>;
+}
+
+function TextForm({ initial = "", label, maxLength = 160, busy, onSave }: { initial?: string; label: string; maxLength?: number; busy: boolean; onSave: (value: string) => void }) {
+  return <form aria-busy={busy || undefined} onSubmit={(event) => { event.preventDefault(); const value = String(new FormData(event.currentTarget).get("value") || "").trim(); if (value) onSave(value); }}><div className="field"><label htmlFor="prompt-value">{label}</label><input id="prompt-value" name="value" defaultValue={initial} maxLength={maxLength} required autoFocus /></div><div className="modal-actions"><button className="btn btn-primary" disabled={busy} aria-busy={busy || undefined} aria-label={busy ? "Saving…" : undefined}><PendingLabel pending={busy} label="Saving…">Save</PendingLabel></button></div></form>;
+}
+
+function ChallengeForm({ challenge, busy, onSave }: {
+  challenge?: TrackTask;
+  busy: boolean;
+  onSave: (title: string, type: string) => void;
+}) {
+  return <form aria-busy={busy || undefined} onSubmit={(event) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const title = String(data.get("title") || "").trim();
+    const type = String(data.get("type") || "").trim() || "Challenge";
+    if (title) onSave(title, type);
+  }}>
+    <div className="field"><label htmlFor="challenge-title">Challenge name</label><input id="challenge-title" name="title" defaultValue={challenge?.title || ""} maxLength={300} required autoFocus /></div>
+    <div className="field"><label htmlFor="challenge-type">Category</label><input id="challenge-type" name="type" defaultValue={challenge?.type || "Challenge"} maxLength={80} /></div>
+    <div className="modal-actions"><button className="btn btn-primary" disabled={busy} aria-busy={busy || undefined} aria-label={busy ? "Saving challenge…" : undefined}><PendingLabel pending={busy} label="Saving challenge…">Save challenge</PendingLabel></button></div>
+  </form>;
 }
 
 function DeleteConfirmation({ itemType, title, busy, onCancel, onConfirm }: {
-  itemType: "track" | "module" | "step"; title: string; busy: boolean; onCancel: () => void; onConfirm: () => void;
+  itemType: "track" | "module" | "step" | "challenge"; title: string; busy: boolean; onCancel: () => void; onConfirm: () => void;
 }) {
   const consequence = itemType === "track" ? "This removes the track and its progress."
-    : itemType === "module" ? "This removes the module and its steps." : "This removes the step.";
+    : itemType === "module" ? "This removes the module and its steps."
+      : itemType === "challenge" ? "This removes the challenge and its progress." : "This removes the step.";
   const action = itemType === "step" ? "Delete step" : `Delete ${itemType}`;
   return <div className="delete-confirmation">
     <p>Delete {itemType} <strong>{title}</strong>? {consequence} This cannot be undone.</p>

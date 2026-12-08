@@ -10,6 +10,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AdminTrendChart } from "@/components/admin/admin-trend-chart";
+import { AdminWelcomeSummary } from "@/components/admin/admin-welcome-summary";
 import { getAdminContext } from "@/lib/admin/server";
 import { getAdminOverview } from "@/lib/admin/queries";
 import { formatAdminDate, adminInitials } from "@/lib/admin/format";
@@ -39,6 +40,13 @@ export default async function AdminOverviewPage({
 
   return (
     <div>
+      {context.membership.role === "admin" && (
+        <AdminWelcomeSummary
+          overview={overview}
+          userId={context.user.id}
+          displayName={context.displayName}
+        />
+      )}
       <header className="admin-page-head">
         <div>
           <span className="admin-eyebrow">Admin overview</span>

@@ -8,6 +8,18 @@ export type TrackTask = {
 export type TrackModule = {
   id: string;
   title: string;
+  description?: string | null;
+  topicDetails?: Array<{
+    id: string;
+    title: string;
+    description?: string | null;
+    order: number;
+    estimatedMinutes?: number | null;
+    resources?: Array<{ title: string; url: string }>;
+    exercises?: Array<{ title: string; description?: string }>;
+    completionCriteria?: string[];
+    notes?: string | null;
+  }>;
   topics: string[];
   questions: string[];
   tasks: TrackTask[];
@@ -19,6 +31,10 @@ export type TrackContent = {
   title: string;
   subtitle: string;
   description: string;
+  learningGoal?: string | null;
+  currentLevel?: "beginner" | "intermediate" | "advanced" | "expert" | null;
+  targetOutcome?: string | null;
+  createdAt?: string | null;
   modules: TrackModule[];
   challenges: TrackTask[];
   rewards: unknown[];

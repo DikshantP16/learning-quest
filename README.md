@@ -61,7 +61,7 @@ The old app's data is scoped to the browser origin where it was used. Keep that 
 3. In the new app, create a Supabase account using the same email and username. Confirm the email if Supabase requires it.
 4. In the dashboard, choose **Import old backup** and upload that file. The importer validates it, requires the matching account identity, and upserts tracks and valid legacy read-only share snapshots by their stable IDs. Re-importing the same file will not create duplicates.
 
-For reliable Vercel uploads, the legacy backup importer accepts files up to 3 MB. If a backup is larger, export/import tracks separately using the track JSON tools; the account backup is not deleted or changed.
+For reliable Vercel uploads, the legacy backup importer accepts files up to 3 MB. If a backup is larger, export/import tracks separately as `.learningtrack` files; the account backup is not deleted or changed.
 
 The old prototype remains in the workspace root; its `app.js`, `styles.css`, and `index.html` have not been replaced by the Next app.
 

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { signOutAction } from "@/app/actions";
 import { hasAdminPermissions, type AdminPermission, type AdminRole } from "@/lib/admin/permissions";
+import { ADMIN_WELCOME_STORAGE_KEY } from "@/lib/admin/welcome";
 import type { ReactNode } from "react";
 import { PendingSubmitButton } from "@/components/loading-feedback";
 
@@ -45,12 +46,14 @@ export function AdminShell({
   children,
   displayName,
   username,
+  userId,
   role,
   permissions,
 }: {
   children: ReactNode;
   displayName: string;
   username: string;
+  userId: string;
   role: AdminRole;
   permissions: string[];
 }) {
@@ -101,7 +104,10 @@ export function AdminShell({
             </span>
             <span className={`admin-role-pill ${role}`}>{role === "admin" ? "Admin" : "Tester"}</span>
           </div>
-          <form action={signOutAction}>
+          <form
+            action={signOutAction}
+            onSubmit={() => window.sessionStorage.removeItem(`${ADMIN_WELCOME_STORAGE_KEY}:${userId}`)}
+          >
             <PendingSubmitButton className="admin-signout" pendingLabel="Signing out…">Sign out</PendingSubmitButton>
           </form>
         </div>
