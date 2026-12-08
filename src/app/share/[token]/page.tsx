@@ -21,5 +21,5 @@ export default async function PublicSharePage({ params }: { params: Promise<{ to
   if (!snapshot.avatarUrl && typeof data === "object" && data !== null && "avatarPath" in data && typeof data.avatarPath === "string") {
     snapshot.avatarUrl = supabase.storage.from("avatars").getPublicUrl(data.avatarPath).data.publicUrl;
   }
-  return <SharedProgress snapshot={snapshot} />;
+  return <SharedProgress key={token} snapshot={snapshot} token={token} />;
 }

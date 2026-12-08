@@ -87,6 +87,10 @@ export function LearningJourneyGraph({ modules }: Props) {
   const orderedModules = orderLearningModules(modules);
   const activeModule = orderedModules.find((module) => module.nodes.some((node) => node.status === "current"))
     || orderedModules.find((module) => module.percent > 0 && module.percent < 100);
+  const activeModuleIndex = activeModule?.index;
+  const statusSignature = orderedModules
+    .map((module) => `${module.index}:${module.nodes.map((node) => node.status).join(",")}`)
+    .join("|");
   const [expanded, setExpanded] = useState<Set<number>>(() => {
     const initialModule = activeModule ?? orderedModules[0];
     return initialModule ? new Set([initialModule.index]) : new Set();
@@ -104,6 +108,16 @@ export function LearningJourneyGraph({ modules }: Props) {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     currentHeader.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
   }, [activeModule?.index]);
+
+  useEffect(() => {
+    if (activeModuleIndex === undefined) return;
+    const frame = requestAnimationFrame(() => {
+      setExpanded((current) => current.has(activeModuleIndex)
+        ? current
+        : new Set(current).add(activeModuleIndex));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeModuleIndex]);
 
   useEffect(() => {
     const graph = graphRef.current;
@@ -184,7 +198,7 @@ export function LearningJourneyGraph({ modules }: Props) {
       window.removeEventListener("resize", scheduleMeasure);
       graph.removeEventListener("transitionend", scheduleMeasure);
     };
-  }, [expanded, orderedModules.length]);
+  }, [expanded, orderedModules.length, statusSignature]);
 
   useEffect(() => {
     const graph = graphRef.current;

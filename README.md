@@ -8,7 +8,7 @@ The Next.js app lives in this folder so the existing browser-only prototype at t
 - Supabase Auth for accounts and password resets
 - Supabase Postgres with owner-scoped row-level security for profiles and tracks
 - Supabase Storage for profile images
-- Immutable public snapshots resolved by an unguessable share token; public access uses a narrowly scoped database function, not direct table reads
+- New public share links resolve by an unguessable token and refresh current progress every five seconds through a narrowly scoped database function; legacy embedded snapshots remain static
 - Vercel deployment; the app does not require a separate Vite server
 
 ```text
@@ -16,7 +16,7 @@ next-app/
   src/app/                 routes, server actions, auth callback
   src/components/          landing page, dashboard, avatar crop, public share
   src/lib/                 validation, track types, Supabase clients
-  supabase/migrations/     schema, RLS, storage policies, share RPC
+  supabase/migrations/     schema, RLS, storage policies, live share RPC
   .env.example             names of required environment variables only
 ```
 
@@ -26,11 +26,11 @@ No Supabase URL, project reference, environment file, or credentials were presen
 
 The project is suitable if it is the intended Learning Quest project, has Supabase Auth/Postgres/Storage available, and does not already have conflicting `public.profiles`, `public.tracks`, `public.shares`, or `public.legacy_imports` tables, an `on_auth_user_created` trigger, or an `avatars` bucket with a different privacy policy. Review the migration against its current schema and back up any existing data before running it. Do not apply it blindly to a project already containing Learning Quest data.
 
-The migration is [`supabase/migrations/20261206000000_learning_quest.sql`](./supabase/migrations/20261206000000_learning_quest.sql). It creates the profile trigger, private user data policies, the public avatar bucket, and the token-only share lookup function.
+The migrations in [`supabase/migrations/`](./supabase/migrations/) define the schema, security policies, and share functions. Apply them in order; live share updates specifically require [`20261213000000_live_public_shares.sql`](./supabase/migrations/20261213000000_live_public_shares.sql).
 
 ## Local setup
 
-1. In Supabase, inspect the existing project's schema and Auth settings first. If it is suitable, apply the migration in its SQL editor (or with the Supabase CLI after linking the confirmed project).
+1. In Supabase, inspect the existing project's schema and Auth settings first. If it is suitable, apply all migrations in order in its SQL editor (or with the Supabase CLI after linking the confirmed project).
 2. Copy `.env.example` to `.env.local`.
 3. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_SITE_URL`.
 4. Set `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` for server-side username-to-email resolution and optional signup-photo storage. It is server-only: never prefix it with `NEXT_PUBLIC`, commit it, or send it in chat.
