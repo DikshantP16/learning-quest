@@ -29,7 +29,12 @@ export function AdminAccessLoading() {
         </aside>
         <div className="admin-main">
           <header className="admin-topbar"><Block className="admin-loading-search" /><Block className="admin-loading-top-status" /></header>
-          <main className="admin-content"><AdminOverviewShape /></main>
+          <main className="admin-content admin-access-content">
+            <div className="admin-access-check" aria-hidden="true">
+              <Block className="admin-access-indicator" />
+              <span>Verifying administrator access</span>
+            </div>
+          </main>
         </div>
       </div>
     </section>

@@ -13,6 +13,29 @@ function Brand({ admin = false }: { admin?: boolean }) {
   );
 }
 
+export function HomeRouteLoading() {
+  return (
+    <main className="home-route-loading" aria-busy="true">
+      <p className="sr-only" role="status">Preparing Learning Quest</p>
+      <div className="home-route-loading-card" aria-hidden="true">
+        <div className="home-route-loading-brand">
+          <span className="home-route-loading-mark">✓</span>
+          <span>Learning Quest</span>
+        </div>
+        <div className="home-route-loading-content">
+          <span className="lq-skeleton home-route-loading-title" />
+          <span className="lq-skeleton home-route-loading-line" />
+          <span className="lq-skeleton home-route-loading-line home-route-loading-line-short" />
+          <div className="home-route-loading-status">
+            <span className="loading-spinner" />
+            <span>Getting things ready…</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
 export function DashboardSkeleton() {
   return (
     <main className="lq-loading-page" aria-busy="true">
@@ -86,7 +109,7 @@ export function AuthSkeleton() {
           <Skeleton className="lq-skeleton-line lq-skeleton-line-short" />
           <Skeleton className="lq-skeleton-title lq-skeleton-title-auth" />
           <Skeleton className="lq-skeleton-line lq-skeleton-line-long lq-auth-subtitle" />
-          {[0, 1, 2].map((item) => <div className="lq-auth-field" key={item}><Skeleton className="lq-skeleton-line lq-skeleton-line-short" /><Skeleton className="lq-skeleton-input" /></div>)}
+          {[0, 1].map((item) => <div className="lq-auth-field" key={item}><Skeleton className="lq-skeleton-line lq-skeleton-line-short" /><Skeleton className="lq-skeleton-input" /></div>)}
           <Skeleton className="lq-skeleton-button lq-skeleton-button-primary lq-auth-submit" />
         </div>
       </section>

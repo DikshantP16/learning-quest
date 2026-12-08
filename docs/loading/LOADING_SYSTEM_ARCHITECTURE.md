@@ -11,11 +11,11 @@
 
 | Route boundary | Implementation | Notes |
 |---|---|---|
-| Root route | `src/app/loading.tsx` → `DashboardSkeleton` | Covers the authenticated workspace while the root route is suspended. The root route also serves the public landing page, so this fallback is not a dedicated landing-page skeleton. |
-| Account pages | `src/app/auth/loading.tsx` → `AuthSkeleton` | Shared account-page shape for sign-in and sign-up routes. |
+| Home route | `src/app/(home)/loading.tsx` → `HomeRouteLoading` | A neutral branded fallback while the home page resolves the session. Once a user is authenticated, `DashboardSkeleton` is scoped to the dashboard data `Suspense` boundary; logged-out visitors never see the dashboard skeleton. |
+| Account pages | `src/app/auth/loading.tsx` → `AuthSkeleton` | Shared account-page fallback with the two fields used by the sign-in form. |
 | Public progress | `src/app/share/[token]/loading.tsx` → `PublicShareSkeleton` | Uses the dark shared-journey layout. An invalid or expired token still resolves to the existing not-found UI. |
-| Admin access | `src/app/admin/layout.tsx` → `AdminAccessLoading` in a `Suspense` boundary | The access lookup runs in the admin layout; a same-segment `loading.tsx` does not cover that layout. |
-| Admin pages | `src/app/admin/**/loading.tsx` → `AdminRouteLoading` | Uses overview, table, or user-detail skeletons shaped for the destination page. |
+| Admin access | `src/app/admin/layout.tsx` → `AdminAccessLoading` in a `Suspense` boundary | The access lookup runs in the admin layout; its fallback shows a neutral verification state instead of an overview skeleton on every admin route. |
+| Admin pages | `src/app/admin/**/loading.tsx` → `AdminRouteLoading` | After access is confirmed, uses overview, table, or user-detail skeletons shaped for the destination page. |
 
 Skeleton content is decorative and hidden from assistive technology. Each loading surface exposes a concise `role="status"` message and `aria-busy="true"` on its loading region. Skeletons do not imply a completion percentage.
 
@@ -35,7 +35,7 @@ Errors remain visible through the existing contextual error UI. Upload failure r
 ## Motion and accessibility
 
 - Skeleton shimmer and spinners stop animating under `prefers-reduced-motion: reduce`.
-- Skeleton surfaces use the app's lavender/indigo accents, with a higher-contrast dark-system palette for the root dashboard fallback. Action feedback uses the active light/dark theme tokens.
+- Skeleton surfaces use the app's lavender/indigo accents. The home transition uses a neutral dark branded surface; dashboard and admin skeletons appear only inside their destination-specific boundaries. Action feedback uses the active light/dark theme tokens.
 - Admin shimmer and route-progress animation are reduced to a single near-zero-duration iteration.
 - Status copy is announced through live status regions; decorative skeletons and spinners are hidden from the accessibility tree.
 - Buttons expose their busy state immediately even while their visual pending label is delayed.

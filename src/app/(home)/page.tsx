@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { Dashboard } from "@/components/dashboard";
+import { DashboardSkeleton } from "@/components/loading-states";
 import { LandingPage } from "@/components/landing-page";
 import { SharedProgress } from "@/components/shared-progress";
 import { RetryableError } from "@/components/retryable-error";
@@ -28,14 +30,23 @@ export default async function HomePage({ searchParams }: {
   if (authError) return <RetryableError title="We couldn’t verify your account" message="Your Supabase settings are present, but the account check failed. Please try again shortly." />;
   if (!user) return <LandingPage />;
 
+  return (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <AuthenticatedDashboard userId={user.id} />
+    </Suspense>
+  );
+}
+
+async function AuthenticatedDashboard({ userId }: { userId: string }) {
+  const supabase = await createSupabaseServerClient();
   const [
     { data: profileRow, error: profileError },
     { data: trackPayload, error: tracksError },
     { data: shareRows, error: sharesError },
   ] = await Promise.all([
-    supabase.from("profiles").select("id,username,display_name,email,avatar_path,theme").eq("id", user.id).single(),
+    supabase.from("profiles").select("id,username,display_name,email,avatar_path,theme").eq("id", userId).single(),
     supabase.rpc("list_user_tracks"),
-    supabase.from("track_shares").select("id,track_id,token,snapshot,created_at").eq("owner_id", user.id).order("created_at", { ascending: false }),
+    supabase.from("track_shares").select("id,track_id,token,snapshot,created_at").eq("owner_id", userId).order("created_at", { ascending: false }),
   ]);
   if (profileError || tracksError || sharesError || !profileRow || !trackPayload || !shareRows) {
     return <RetryableError title="Your workspace could not load" message="Check that the Supabase migration has been applied and that your account profile exists, then try again." />;
