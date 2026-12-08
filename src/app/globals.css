@@ -3394,6 +3394,12 @@ body.share-mode {
   margin: 0;
 }
 
+.share-mode .journey-node-row.current .journey-node {
+  justify-self: center;
+  align-self: center;
+  margin: 0;
+}
+
 .share-mode .journey-module-node.current {
   isolation: isolate;
 }
