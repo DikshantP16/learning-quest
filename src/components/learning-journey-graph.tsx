@@ -97,6 +97,15 @@ export function LearningJourneyGraph({ modules }: Props) {
   const graphRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const currentHeader = graphRef.current?.querySelector<HTMLElement>("[data-current-module='true'] .journey-module-toggle");
+    if (!currentHeader) return;
+    const bounds = currentHeader.getBoundingClientRect();
+    if (bounds.top >= 0 && bounds.bottom <= window.innerHeight) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    currentHeader.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+  }, [activeModule?.index]);
+
+  useEffect(() => {
     const graph = graphRef.current;
     if (!graph) return;
 
@@ -209,8 +218,10 @@ export function LearningJourneyGraph({ modules }: Props) {
 
   function toggleModule(index: number) {
     setExpanded((current) => {
-      if (current.has(index)) return new Set();
-      return new Set([index]);
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
     });
   }
 
